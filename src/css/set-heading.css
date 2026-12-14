@@ -1,10 +1,29 @@
 /* scorecard: Setting.setHeading() in place of h3/h4 */
+.bc-settings-kicker {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0 0 6px;
+  padding: 0;
+  text-align: left;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--text-normal);
+}
+.bc-settings-kicker.is-sub {
+  margin: 12px 0 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
 .bc-settings-compact .bc-settings-block > .setting-item.setting-item-heading,
 .lifeos-settings-block > .setting-item.setting-item-heading,
 .bc-settings-block > .setting-item.setting-item-heading {
   padding: 0 0 4px;
   border-bottom: none;
   align-items: flex-start;
+  justify-content: flex-start;
+  text-align: left;
 }
 .bc-settings-compact .bc-settings-block > .setting-item.setting-item-heading .setting-item-info,
 .lifeos-settings-block > .setting-item.setting-item-heading .setting-item-info,
@@ -23,11 +42,15 @@
   line-height: 1.35;
   color: var(--text-normal);
   white-space: normal;
+  text-align: left;
+  align-self: flex-start;
 }
 .bc-settings-compact .bc-settings-block > .setting-item.setting-item-heading.bc-settings-subgroup .setting-item-name,
 .bc-settings-block > .setting-item.setting-item-heading.bc-settings-subgroup .setting-item-name {
   font-size: 14px;
   font-weight: 600;
+  text-align: left;
+  align-self: flex-start;
 }
 .bc-settings-block-title-row > .setting-item.setting-item-heading {
   padding: 0;

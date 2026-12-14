@@ -1969,7 +1969,9 @@
 .bc-settings-compact .setting-item.setting-item-heading.bc-settings-subgroup {
   display: flex;
   flex-direction: column;
-  align-items: stretch;
+  align-items: flex-start;
+  justify-content: flex-start;
+  text-align: left;
   gap: 2px;
   width: 100%;
   padding: 8px 0 4px;
@@ -1989,6 +1991,8 @@
   overflow: visible;
   text-overflow: unset;
   width: 100%;
+  text-align: left;
+  align-self: flex-start;
 }
 .bc-settings-compact .setting-item.setting-item-heading .setting-item-control {
   display: none;
@@ -2589,12 +2593,31 @@ body.is-mobile .bc-settings-intro {
 }
 
 /* scorecard: Setting.setHeading() in place of h3/h4 */
+.bc-settings-kicker {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0 0 6px;
+  padding: 0;
+  text-align: left;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--text-normal);
+}
+.bc-settings-kicker.is-sub {
+  margin: 12px 0 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
 .bc-settings-compact .bc-settings-block > .setting-item.setting-item-heading,
 .lifeos-settings-block > .setting-item.setting-item-heading,
 .bc-settings-block > .setting-item.setting-item-heading {
   padding: 0 0 4px;
   border-bottom: none;
   align-items: flex-start;
+  justify-content: flex-start;
+  text-align: left;
 }
 .bc-settings-compact .bc-settings-block > .setting-item.setting-item-heading .setting-item-info,
 .lifeos-settings-block > .setting-item.setting-item-heading .setting-item-info,
@@ -2613,11 +2636,15 @@ body.is-mobile .bc-settings-intro {
   line-height: 1.35;
   color: var(--text-normal);
   white-space: normal;
+  text-align: left;
+  align-self: flex-start;
 }
 .bc-settings-compact .bc-settings-block > .setting-item.setting-item-heading.bc-settings-subgroup .setting-item-name,
 .bc-settings-block > .setting-item.setting-item-heading.bc-settings-subgroup .setting-item-name {
   font-size: 14px;
   font-weight: 600;
+  text-align: left;
+  align-self: flex-start;
 }
 .bc-settings-block-title-row > .setting-item.setting-item-heading {
   padding: 0;
@@ -2734,6 +2761,29 @@ body.is-mobile .bc-settings-intro {
         @media (prefers-reduced-motion: reduce){.sb-task-item,.sb-box,.sb-btn-box,.sb-pixel-bar-fill,.sb-quote-content,.sb-quote-src,.sb-stat-item-wrap{transition:none;animation:none;transform:none}.sb-quote-wrap.is-cycling .sb-quote-content,.sb-quote-wrap.is-cycling .sb-quote-src{opacity:1}}
 @media (min-width:480px){.sb-module-gap{height:0;margin:7px 0;border:none;padding:0;background:transparent}.sb-divider{border:none;height:0;background:transparent;margin:6px 4px}.sb-prog-grid{margin-top:7px;margin-bottom:3px}.sb-btn-wrapper{margin:4px 0}.sb-sec-title{margin:4px 6px 2px}.sb-task-list{padding:0 6px 4px}.sb-quote-wrap{margin:6px 4px}}
         @media (max-width:479px){.sb-habit-row{padding:0 4px 0 6px;margin-bottom:5px;column-gap:5px}.sb-habit-label{font-size:12px;max-width:40px}.sb-habit-grid{gap:5px}.sb-habit-day-txt{max-width:22px;font-size:12px}.sb-box{max-width:22px;border-radius:5px}.sb-habit-streak{width:5ch;min-width:5ch;max-width:5ch;font-size:10px;text-align:right}.sb-quote-content{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;word-break:break-word;line-height:1.55}.sb-quote-src{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sb-task-item{min-height:36px;align-items:center}}.theme-dark .sb-greet,.theme-dark .sb-weather-box,.theme-dark .sb-prog-label,.theme-dark .sb-btn-name,.theme-dark .sb-sec-title,.theme-dark .sb-quote-content,.theme-dark .sb-date{color:var(--text-normal)}.theme-dark .sb-btn-box svg{stroke:var(--text-muted)}.theme-dark .sb-tip-icon,.theme-dark .sb-task-checkbox,.theme-dark .sb-quote-wrap,.theme-dark .sb-task-children,.theme-dark .bc-open-guide-btn{border-color:color-mix(in srgb,var(--lifeos-accent,#d4a574) 28%,transparent)}.theme-dark .sb-btn-box{border:none;background:transparent}.theme-dark .sb-quote-wrap{border-left-color:color-mix(in srgb,var(--lifeos-accent,#d4a574) 45%,transparent)}.theme-dark .sb-hero-block{background:transparent;border:none}.theme-dark .sb-box{transition:transform .12s ease;border-color:var(--background-modifier-border)}.theme-dark .sb-stat-item-wrap:hover,.theme-dark .sb-stat-item-wrap:active{background:color-mix(in srgb,var(--lifeos-accent,#d4a574) 14%,transparent)}.theme-dark .braincore-weekly .bc-weekly-nav-container span{color:var(--text-muted);opacity:1}.theme-dark .bcq-tip-icon,.theme-dark .bcq-task-children{border-color:var(--background-modifier-border);color:var(--text-muted)}
+
+/* 手机顶栏左上角按钮：去掉垫在图标下的底色，圆角裁住边角 */
+body.is-phone .view-header .view-header-left .view-action,
+body.is-mobile .view-header .view-header-left .view-action {
+  background: transparent;
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+  border: none;
+  overflow: hidden;
+  -webkit-appearance: none;
+  appearance: none;
+  border-radius: var(--view-header-action-radius, 10px);
+}
+body.is-phone .view-header .view-header-left .view-action::before,
+body.is-phone .view-header .view-header-left .view-action::after,
+body.is-mobile .view-header .view-header-left .view-action::before,
+body.is-mobile .view-header .view-header-left .view-action::after {
+  content: none;
+  display: none;
+  background: none;
+  box-shadow: none;
+}
 
 /* BrainCore weekly note chrome — colors via CSS variables set at runtime */
 /* 笔记属性（frontmatter cssclasses）在阅读/编辑视图都藏掉 */

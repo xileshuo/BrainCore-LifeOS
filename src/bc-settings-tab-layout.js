@@ -55,9 +55,16 @@ function applyBcMobileSettingsLayout(containerEl, app) {
   appendBcMobileTopSpacer(containerEl);
 }
 
+function addBcBlockTitle(parent, title) {
+  const el = parent.createDiv({ cls: "bc-settings-kicker", text: title });
+  el.style.textAlign = "left";
+  el.style.width = "100%";
+  return el;
+}
+
 function createBcSettingsBlock(parent, title, desc) {
   const block = parent.createDiv({ cls: "bc-settings-block" });
-  new Setting(block).setName(title).setHeading();
+  addBcBlockTitle(block, title);
   if (desc) {
     block.createEl("p", { cls: "setting-item-description", text: desc });
   }
@@ -65,7 +72,10 @@ function createBcSettingsBlock(parent, title, desc) {
 }
 
 function addBcSubgroupTitle(block, title) {
-  new Setting(block).setName(title).setHeading().setClass("bc-settings-subgroup");
+  const el = block.createDiv({ cls: "bc-settings-kicker is-sub", text: title });
+  el.style.textAlign = "left";
+  el.style.width = "100%";
+  return el;
 }
 
 function createBcCollapsibleBlock(parent, plugin, sectionId, title, desc, buildBody, opts = {}) {
@@ -85,7 +95,7 @@ function createBcCollapsibleBlock(parent, plugin, sectionId, title, desc, buildB
   head.setAttr("aria-expanded", expanded ? "true" : "false");
 
   const titleRow = head.createDiv({ cls: "bc-settings-block-title-row" });
-  new Setting(titleRow).setName(title).setHeading();
+  addBcBlockTitle(titleRow, title);
   if (desc) head.createEl("p", { cls: "setting-item-description", text: desc });
 
   const body = block.createDiv({

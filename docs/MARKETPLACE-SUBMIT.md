@@ -15,7 +15,7 @@
 | 渠道 | 状态 |
 |------|------|
 | 网站介绍页 [community.obsidian.md/plugins/braincore-lifeos](https://community.obsidian.md/plugins/braincore-lifeos) | ✅ 可打开 |
-| GitHub Release `4.1.9`（Latest，`main.js` + `manifest.json`） | ✅ 正常 |
+| GitHub Release `4.1.24`（Latest，`main.js` + `manifest.json`） | ✅ 正常 |
 | 官方目录 `community-plugins.json`（应用内市场搜索） | ❌ **尚未收录** → 设置里搜不到 |
 
 说明：介绍页可以先上线；**应用内可搜/可装**要等目录收录。官方文档写明：自动化审核仍有 Error 时，即使点了 Publish，Obsidian 里也装不了。
@@ -38,7 +38,7 @@
 - [x] `manifest.description` 不含单词 Obsidian，并以句号结尾
 - [x] `authorUrl` 使用 GitHub **个人主页**（不可指向本插件仓库；小红书短链对审核爬虫会 403）
 - [x] 个人版独立 id：`braincore-lifeos-personal`（避免社区更新覆盖）
-- [x] GitHub Release 含 `main.js`、`manifest.json`；**tag = 版本号且无 `v` 前缀**（当前 `4.1.9`）
+- [x] GitHub Release 含 `main.js`、`manifest.json`；**tag = 版本号且无 `v` 前缀**（当前 `4.1.24`）
 - [ ] Developer dashboard → Scorecard **无 Error** → Publish
 - [ ] 确认已出现在 `community-plugins.json`（应用内可搜）
 

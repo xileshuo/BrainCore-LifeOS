@@ -1993,9 +1993,9 @@ function escapeHtml(text) {
         .replace(/'/g, "&#39;");
 }
 
-async function bcFetchJsonWithTimeout(url, ms) {
+async function bcFetchJsonWithTimeout(url, ms, headers) {
     const res = await Promise.race([
-        requestUrl({ url, method: "GET", throw: false }),
+        requestUrl({ url, method: "GET", throw: false, headers }),
         new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), ms))
     ]);
     if (res.status < 200 || res.status >= 300) throw new Error(`HTTP ${res.status}`);
@@ -2077,15 +2077,27 @@ const BC_WTTR_TEXT_ZH = {
 function bcWttrDescToZh(desc) {
     const raw = String(desc || "").trim();
     if (!raw) return "未知";
-    if (/[\u4e00-\u9fff]/.test(raw)) return raw;
     const key = raw.toLowerCase().replace(/\s+/g, " ").trim();
-    return BC_WTTR_TEXT_ZH[key] || raw;
+    if (BC_WTTR_TEXT_ZH[key]) return BC_WTTR_TEXT_ZH[key];
+    if (key === "patchy rain nearby") return "附近有零星小雨";
+    if (/[\u4e00-\u9fff]/.test(raw) && !/[a-z]/i.test(raw)) return raw;
+    if (/thunder|storm/.test(key)) return "雷暴";
+    if (/snow|blizzard|sleet|ice pellet|pellet/.test(key)) return "有雪";
+    if (/drizzle/.test(key)) return "毛毛雨";
+    if (/rain|shower/.test(key)) return /patchy|light|nearby|possible/.test(key) ? "附近有小雨" : "有雨";
+    if (/fog|mist|haze/.test(key)) return "有雾";
+    if (/clear|sunny/.test(key)) return "晴";
+    if (/partly|partial/.test(key)) return "多云";
+    if (/overcast|cloudy/.test(key)) return "阴";
+    if (/[\u4e00-\u9fff]/.test(raw)) return raw;
+    return "多云";
 }
 
 function bcFormatWttrWeather(data) {
     const c = data?.current_condition?.[0];
     if (!c) throw new Error("wttr empty");
-    const rawDesc = c.lang_zh?.[0]?.value || c.weatherDesc?.[0]?.value || "未知";
+    const langZh = c.lang_zh?.[0]?.value || "";
+    const rawDesc = (/[\u4e00-\u9fff]/.test(langZh) ? langZh : "") || c.weatherDesc?.[0]?.value || langZh || "未知";
     const text = bcWttrDescToZh(rawDesc);
     const temp = c.temp_C ?? c.tempC;
     const wind = c.windspeedKmph ?? c.wind_speed_kmph;
@@ -2097,12 +2109,21 @@ async function bcFetchWeatherAt(lat, lon) {
     const latN = Number(lat);
     const lonN = Number(lon);
     if (!Number.isFinite(latN) || !Number.isFinite(lonN)) throw new Error("invalid coords");
-    // 社区审核：仅 open-meteo，不降级 备用天气源
-    const data = await bcFetchJsonWithTimeout(
-        `https://api.open-meteo.com/v1/forecast?latitude=${latN}&longitude=${lonN}&current=temperature_2m,weather_code,wind_speed_10m&timezone=auto`,
-        6000
-    );
-    return bcFormatOpenMeteoWeather(data);
+    try {
+        const data = await bcFetchJsonWithTimeout(
+            `https://api.open-meteo.com/v1/forecast?latitude=${latN}&longitude=${lonN}&current=temperature_2m,weather_code,wind_speed_10m&timezone=auto`,
+            6000
+        );
+        return bcFormatOpenMeteoWeather(data);
+    } catch (primaryErr) {
+        console.warn("[BrainCore] open-meteo 失败，改用已填地标的备用天气:", primaryErr);
+        const data = await bcFetchJsonWithTimeout(
+            `https://wttr.in/${encodeURIComponent(`${latN},${lonN}`)}?format=j1&lang=zh`,
+            8000,
+            { "User-Agent": "BrainCore-LifeOS" }
+        );
+        return bcFormatWttrWeather(data);
+    }
 }
 
 async function bcFetchGeoCoords() {
@@ -3773,7 +3794,7 @@ function renderBrainCoreMomentsSettingsPanel(containerEl, plugin, tab) {
     };
 
     const basicCard = grid.createDiv({ cls: "bc-settings-block bc-settings-rich-block" });
-    new Setting(basicCard).setName('✨ Moments').setHeading();
+    addBcBlockTitle(basicCard, "✨ Moments");
     basicCard.createEl('p', {
         text: '速记本体的常用开关。记录写入年文件，设置本身保存在插件 data.json。',
         cls: 'setting-item-description',
@@ -4013,7 +4034,7 @@ function renderBrainCoreMomentsSettingsPanel(containerEl, plugin, tab) {
     }, { defaultExpanded: false });
 
     const footCard = grid.createDiv({ cls: "bc-settings-block" });
-    new Setting(footCard).setName('打开 Moments').setHeading();
+    addBcBlockTitle(footCard, "打开 Moments");
     footCard.createEl('p', { text: '改完设置后回到 Moments 看效果；移动端入口切换需要重新打开视图。', cls: 'setting-item-description' });
     new Setting(footCard)
         .setClass('bc-settings-action-only')
@@ -4152,9 +4173,9 @@ class BrainCoreSettingsTab extends PluginSettingTab {
 
         const pathsCard = gridWrapper.createDiv();
         pathsCard.className = "bc-settings-block";
-        new Setting(pathsCard).setName('📂 路径映射').setHeading();
+        addBcBlockTitle(pathsCard, "📂 路径映射");
         pathsCard.createEl('p', { text: '决定捕捉、待办、金句等内容读写位置。', cls: 'setting-item-description' });
-        new Setting(pathsCard).setName('输入路径').setHeading().setClass('bc-settings-subgroup');
+        addBcSubgroupTitle(pathsCard, "输入路径");
         
         const pathWork = new Setting(pathsCard).setName('工作').setClass('bc-settings-path-row').addText(t => t.setValue(this.plugin.settings.pathWork).onChange(v => { this.plugin.settings.pathWork = v; this.plugin.saveSettings(); }));
         lockPathSettingLayout(pathWork);
@@ -4169,7 +4190,7 @@ class BrainCoreSettingsTab extends PluginSettingTab {
         lockPathSettingLayout(pathClipRef);
         const pathDraft = new Setting(pathsCard).setName('草稿').setClass('bc-settings-path-row').addText(t => t.setValue(this.plugin.settings.pathDrafts).onChange(v => { this.plugin.settings.pathDrafts = v; this.plugin.saveSettings(); }));
         lockPathSettingLayout(pathDraft);
-        new Setting(pathsCard).setName('剪藏分类').setHeading().setClass('bc-settings-subgroup');
+        addBcSubgroupTitle(pathsCard, "剪藏分类");
         pathsCard.createEl('p', { text: '确认剪藏时可点选；用英文逗号或换行分隔。下方标签为当前分类预览。', cls: 'setting-item-description' });
         const clipChips = pathsCard.createDiv({ cls: 'bc-clip-cat-chips' });
         const refreshClipChips = () => {
@@ -4201,7 +4222,7 @@ class BrainCoreSettingsTab extends PluginSettingTab {
             bcNoticeSuccess("已恢复默认剪藏分类");
             this.display();
         }));
-        new Setting(pathsCard).setName('附件与索引').setHeading().setClass('bc-settings-subgroup');
+        addBcSubgroupTitle(pathsCard, "附件与索引");
         const pathAtt = new Setting(pathsCard).setName('附件根目录').setClass('bc-settings-path-row').setDesc('未装 AM 时：图片→同级「图片」、PDF→「PDF」、音视频→「音视频」，其余进此目录。已装并配置 AM 后，捕捉也严格跟 AM。').addText(t => t.setValue(this.plugin.settings.pathAttachments || "Boxes/附件").onChange(v => { this.plugin.settings.pathAttachments = v; this.plugin.saveSettings(); }));
         lockPathSettingLayout(pathAtt);
         const pathWall = new Setting(pathsCard).setName('文件墙').setClass('bc-settings-path-row').setDesc('打开文件墙的路径（纯展示看板，素材不会写入此文件）').addText(t => t.setValue(this.plugin.settings.pathMaterials || "Boxes/文件墙.md").onChange(v => { this.plugin.settings.pathMaterials = v; this.plugin.saveSettings(); }));
@@ -4210,13 +4231,13 @@ class BrainCoreSettingsTab extends PluginSettingTab {
         lockPathSettingLayout(pathMatLog);
         const pathQuotes = new Setting(pathsCard).setName('读书笔记').setClass('bc-settings-path-row').setDesc('金句轮播从此目录读取（默认 Weread）。建议安装社区插件 Weread 同步微信读书划线，路径需与插件输出目录一致。').addText(t => t.setValue(this.plugin.settings.pathQuotes).onChange(v => { this.plugin.settings.pathQuotes = v; this.plugin.saveSettings(); }));
         lockPathSettingLayout(pathQuotes);
-        new Setting(pathsCard).setName('第三方联动（可选）').setHeading().setClass('bc-settings-subgroup');
+        addBcSubgroupTitle(pathsCard, "第三方联动（可选）");
         pathsCard.createEl('p', { text: '未安装 AM：捕捉用内置四分类。已安装且 AM 有配置：捕捉严格跟随 AM（与全库附件规则一致，避免两套目录冲突）。', cls: 'bc-am-section-hint setting-item-description' });
         new Setting(pathsCard).setName('跟随 Attachment Management').setDesc('开：仅当 AM 根目录对齐 Boxes 四栏时跟随；未对齐则用内置四分类。关：捕捉始终用内置四分类。').addToggle(t => t.setValue(this.plugin.settings.followAttachmentManagement !== false).onChange(v => { this.plugin.settings.followAttachmentManagement = v; this.plugin.saveSettings(); }));
 
         const weeklyCard = gridWrapper.createDiv();
         weeklyCard.className = "bc-settings-block";
-        new Setting(weeklyCard).setName('📋 周工作模板').setHeading();
+        addBcBlockTitle(weeklyCard, "📋 周工作模板");
         weeklyCard.createEl('p', { text: '自定义周工作文件四个区块名称与色块颜色，留空名称则用默认值。', cls: 'setting-item-description' });
         const defs = getDefaultWeeklySectionNames();
         const weeklySettingRows = [];
@@ -4252,8 +4273,8 @@ class BrainCoreSettingsTab extends PluginSettingTab {
 
         const weatherCard = gridWrapper.createDiv();
         weatherCard.className = "bc-settings-block";
-        new Setting(weatherCard).setName('🌤️ 天气定位').setHeading();
-        weatherCard.createEl('p', { text: '天气按下方经纬度显示。默认用设置里的经纬度。若开启「自动定位」，会请求系统定位权限填写坐标（不访问第三方 IP 库）；你已手动改过经纬度时不会覆盖。天气仅使用 open-meteo。', cls: 'setting-item-description' });
+        addBcBlockTitle(weatherCard, "🌤️ 天气定位");
+        weatherCard.createEl('p', { text: '优先按当前位置抓取天气。抓不到时，用下方已填经纬度再取一次。主源失败会改用备用源，仍失败才显示暂不可用。开启「自动定位」会请求系统定位权限（不访问第三方 IP 库）；你已手动改过经纬度时不会覆盖。', cls: 'setting-item-description' });
         
         const markWeatherCoordsCustom = async () => {
             this.plugin.settings.weatherCoordsCustom = true;
@@ -4261,7 +4282,7 @@ class BrainCoreSettingsTab extends PluginSettingTab {
         };
         const clearWeatherCaches = () => {
             try {
-                sessionStorage.removeItem("sb-weather-cache-f");
+                sessionStorage.removeItem("sb-weather-cache-g");
                 sessionStorage.removeItem("sb-geo-cache-f");
             } catch (_) { /* ignore */ }
             this.app.workspace.trigger("braincore:refresh");
@@ -4288,7 +4309,7 @@ class BrainCoreSettingsTab extends PluginSettingTab {
 
         const modulesCard = modulesGrid.createDiv();
         modulesCard.className = "bc-settings-block";
-        new Setting(modulesCard).setName('🧩 模块自由组合').setHeading();
+        addBcBlockTitle(modulesCard, "🧩 模块自由组合");
         modulesCard.createEl('p', { text: '开关模块，用上移/下移排序，或拖拽把手。误操作可撤销上一次排序。', cls: 'setting-item-description' });
         const modulesLive = modulesCard.createDiv({ cls: "bc-reorder-live", attr: { "aria-live": "polite" } });
         let modulesUndo = null;
@@ -4403,7 +4424,7 @@ class BrainCoreSettingsTab extends PluginSettingTab {
 
         const habitsCard = habitsGrid.createDiv();
         habitsCard.className = "bc-settings-block";
-        new Setting(habitsCard).setName('📅 打卡').setHeading();
+        addBcBlockTitle(habitsCard, "📅 打卡");
         habitsCard.createEl('p', { text: '用上移/下移或右侧拖拽把手排序；点击图标或名称可编辑。下方可导出/导入 JSON 格式 habitData。', cls: 'setting-item-description' });
         const habitsLive = habitsCard.createDiv({ cls: "bc-reorder-live", attr: { "aria-live": "polite" } });
         
@@ -4558,7 +4579,7 @@ class BrainCoreSettingsTab extends PluginSettingTab {
         {
             const dataGrid = panels.data.createDiv({ cls: "bc-settings-grid" });
             const dataCard = dataGrid.createDiv({ cls: "bc-settings-block" });
-            new Setting(dataCard).setName("数据").setHeading();
+            addBcBlockTitle(dataCard, "数据");
             dataCard.createEl("p", {
                 text: "插件数据文件路径与存放对照。",
                 cls: "setting-item-description",
@@ -5765,7 +5786,7 @@ const runCommand = async (cmd) => {
             const parsed = new DOMParser().parseFromString(String(value), "text/html");
             return String(parsed.body?.textContent || "").replace(/\s+/g, " ").trim();
         };
-        let initWeatherText = "🌤️ 天气加载中"; const cachedW = sessionStorage.getItem("sb-weather-cache-f");
+        let initWeatherText = "🌤️ 天气加载中"; const cachedW = sessionStorage.getItem("sb-weather-cache-g");
         if (cachedW) { 
             try { 
                 const wData = JSON.parse(cachedW); 
@@ -6119,7 +6140,8 @@ const runCommand = async (cmd) => {
                     const wEl = container.querySelector('#' + weatherId);
                     if (wEl) {
                         const failed = text.includes("天气暂不可用");
-                        wEl.setText(failed ? `${text} · 点此填城市坐标` : text);
+                        const coordsReady = Number.isFinite(parseFloat(settings.defaultLat)) && Number.isFinite(parseFloat(settings.defaultLon));
+                        wEl.setText(failed && !coordsReady ? `${text} · 点此填城市坐标` : text);
                         wEl.toggleClass("is-error", failed);
                         wEl.setAttr("role", failed ? "button" : "status");
                         if (failed) {
@@ -6131,7 +6153,7 @@ const runCommand = async (cmd) => {
                         }
                     }
                     if (persist && !text.includes("天气暂不可用")) {
-                        sessionStorage.setItem("sb-weather-cache-f", JSON.stringify({ ts: Date.now(), text }));
+                        sessionStorage.setItem("sb-weather-cache-g", JSON.stringify({ ts: Date.now(), text }));
                         plugin.notifyDataChanged("weather");
                     }
                 };
@@ -6179,7 +6201,7 @@ const runCommand = async (cmd) => {
                     // 1 小时内天气缓存有效则跳过，但仍检查是否需要后台刷新定位
                     let weatherFresh = false;
                     try {
-                        const cachedRaw = sessionStorage.getItem("sb-weather-cache-f");
+                        const cachedRaw = sessionStorage.getItem("sb-weather-cache-g");
                         if (cachedRaw) {
                             const cached = JSON.parse(cachedRaw);
                             if (isWeatherCacheHit(weatherTextOf(cached?.text || cached?.html), cached?.ts)) {
@@ -6189,24 +6211,35 @@ const runCommand = async (cmd) => {
                     } catch (e) {}
 
                     if (!weatherFresh) {
-                        const coords = resolveCoordsNow();
-                        writeWeather(await bcFetchWeatherAt(coords.lat, coords.lon));
-                    }
-
-                    const geoUpdated = await refreshGeoInBackground();
-                    if (geoUpdated?.ok) {
-                        const latNow = parseFloat(settings.defaultLat) || defLat;
-                        const lonNow = parseFloat(settings.defaultLon) || defLon;
-                        try {
-                            writeWeather(await bcFetchWeatherAt(latNow, lonNow));
-                        } catch (e) {
-                            console.warn("[BrainCore] 网络定位后天气刷新失败:", e);
+                        let shown = false;
+                        if (settings.weatherAutoLocate) {
+                            try {
+                                const located = await bcFetchGeoCoords();
+                                sessionStorage.setItem(GEO_CACHE_KEY, JSON.stringify({ ts: Date.now(), ok: true, lat: located.lat, lon: located.lon }));
+                                await persistGeoToSettings(located.lat, located.lon);
+                                writeWeather(await bcFetchWeatherAt(located.lat, located.lon));
+                                shown = true;
+                            } catch (e) {
+                                console.warn("[BrainCore] 定位抓取失败，改用已填地标:", e);
+                            }
+                        }
+                        if (!shown) {
+                            const coords = resolveCoordsNow();
+                            writeWeather(await bcFetchWeatherAt(coords.lat, coords.lon));
+                        }
+                    } else {
+                        const geoUpdated = await refreshGeoInBackground();
+                        if (geoUpdated?.ok) {
+                            try {
+                                writeWeather(await bcFetchWeatherAt(geoUpdated.lat, geoUpdated.lon));
+                            } catch (e) {
+                                console.warn("[BrainCore] 网络定位后天气刷新失败:", e);
+                            }
                         }
                     }
                 } catch (e) {
                     console.warn("[BrainCore] 天气加载失败:", e);
                     writeWeather(WEATHER_FAIL_TEXT, false);
-                    void refreshGeoInBackground();
                 }
             })();
         }
@@ -6988,7 +7021,7 @@ class BrainCorePlugin extends Plugin {
             // 🟢 映射：直读侧边栏最新的天气缓存
             getWeather: () => {
                 try {
-                    const cached = sessionStorage.getItem("sb-weather-cache-f");
+                    const cached = sessionStorage.getItem("sb-weather-cache-g");
                     if (cached) {
                         const data = JSON.parse(cached);
                         const raw = data?.text || data?.html;
