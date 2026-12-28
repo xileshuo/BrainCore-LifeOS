@@ -21,7 +21,8 @@
 .bc-row-icon svg{width:1.15em;height:1.15em;display:block;stroke:currentColor;fill:none}
 .bc-row-item span{font-size:14px;margin-top:2px}
 }@media (max-width:480px){
-            .bc-modal-container .modal-close-button,.bc-capsule-modal .modal-close-button,.bc-material-dialog .modal-close-button{top:6px;right:6px;width:32px;height:32px;transform:none;opacity:.55;display:flex;align-items:center;justify-content:center;box-sizing:border-box;background:transparent;box-shadow:none;border:0}
+            .bc-modal-container .modal-close-button,
+            .bc-modal-container .modal-header-button,.bc-capsule-modal .modal-close-button,.bc-capsule-modal .modal-header-button,.bc-material-dialog .modal-close-button,.bc-material-dialog .modal-header-button{top:6px;right:6px;width:32px;height:32px;transform:none;opacity:.55;display:flex;align-items:center;justify-content:center;box-sizing:border-box;background:transparent;box-shadow:none;border:0}
             .bc-modal-container,.bc-capsule-modal{width:96%;max-width:96%;height:fit-content;min-height:0;flex:0 0 auto;margin:48px auto 8px;box-sizing:border-box;max-height:calc(100vh - 56px - var(--bc-kb-inset,0px));max-height:calc(100dvh - 56px - var(--bc-kb-inset,0px));padding-bottom:8px;overflow-y:auto;-webkit-overflow-scrolling:touch}
             .bc-nav-row{padding:0 12px 0 12px;min-height:24px;margin-top:2px;padding-right:44px}
             .bc-nav-label{font-size:12px}
@@ -67,8 +68,11 @@
         .bc-mobile-force-top .bc-capsule-header{padding:0 12px;min-height:24px;margin-top:2px;padding-right:44px}
         .bc-mobile-force-top .bc-capsule-btn-row{padding:0 8px 10px}
         .bc-mobile-force-top .bc-modal-container .modal-close-button,
+        .bc-mobile-force-top .bc-modal-container .modal-header-button,
         .bc-mobile-force-top .bc-capsule-modal .modal-close-button,
-        .bc-mobile-force-top .bc-material-dialog .modal-close-button{top:6px;right:6px;width:32px;height:32px;transform:none;opacity:.55;display:flex;align-items:center;justify-content:center;box-sizing:border-box;background:transparent;box-shadow:none;border:0}
+        .bc-mobile-force-top .bc-capsule-modal .modal-header-button,
+        .bc-mobile-force-top .bc-material-dialog .modal-close-button,
+        .bc-mobile-force-top .bc-material-dialog .modal-header-button{top:6px;right:6px;width:32px;height:32px;transform:none;opacity:.55;display:flex;align-items:center;justify-content:center;box-sizing:border-box;background:transparent;box-shadow:none;border:0}
         .bc-mobile-force-top .bc-kb-open .bc-input-container,.bc-mobile-force-top .bc-modal-container.bc-kb-open .bc-input-container{min-height:228px}
         .bc-mobile-force-top .bc-kb-open .bc-textarea,.bc-mobile-force-top .bc-modal-container.bc-kb-open .bc-textarea{min-height:228px;height:228px}
         .bc-mobile-force-top .bc-kb-open .bc-capsule-input-box,.bc-mobile-force-top .bc-capsule-modal.bc-kb-open .bc-capsule-input-box{min-height:300px}

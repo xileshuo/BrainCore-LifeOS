@@ -26,6 +26,30 @@ test("Dashboard caches structured quote and weather data", () => {
   assert.doesNotMatch(dashboard, /weatherEl\.innerHTML/);
 });
 
+test("Calendar weather follows the selected day under the date title", () => {
+  assert.match(source, /async function bcFetchWeatherForDate/);
+  assert.match(source, /archive-api\.open-meteo\.com\/v1\/archive/);
+  assert.match(source, /暂无该日天气/);
+  const paintStart = source.indexOf("function bcPaintCalendar(");
+  const paintEnd = source.indexOf("class DashboardView", paintStart);
+  const paint = source.slice(paintStart, paintEnd);
+  assert.ok(paintStart >= 0 && paintEnd > paintStart);
+  assert.match(paint, /sb-cal-title/);
+  assert.match(paint, /sb-cal-weather/);
+  assert.match(paint, /sb-cal-chips/);
+  assert.ok(paint.indexOf("sb-cal-title") < paint.indexOf("sb-cal-weather"));
+  assert.ok(paint.indexOf("sb-cal-weather") < paint.indexOf("sb-cal-chips"));
+  assert.match(paint, /bcRefreshCalendarWeather/);
+  assert.match(source, /再点一次打开每日追踪/);
+  assert.match(source, /function bcSyncCalendarSelection/);
+  assert.match(source, /function bcRepaintCalendar/);
+  assert.match(source, /text: "习惯"/);
+  assert.doesNotMatch(source, /欢迎使用 BrainCore LifeOS 4\.0/);
+  assert.doesNotMatch(source, /\$\{prefix\} · \$\{text\}/);
+  assert.doesNotMatch(source, /当天 · /);
+  assert.doesNotMatch(paint, /bcPaintCalendar\(host, view\);\s*void bcOpenCalendarScope\(view, bcParseKey\(key\), "day"\)/);
+});
+
 test("Dashboard quick actions reset native button geometry in narrow sidebars", () => {
   assert.ok(source.includes(".sb-btn{-webkit-appearance:none!important;appearance:none!important"));
   assert.ok(source.includes("min-height:0!important;padding:0!important;border:0!important"));

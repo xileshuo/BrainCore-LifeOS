@@ -151,7 +151,8 @@
   align-self:center;
   overflow:hidden;
 }
-.modal.memos-share-modal .modal-close-button {
+.modal.memos-share-modal .modal-close-button ,
+.modal.memos-share-modal .modal-header-button {
   top:6px;
   right:6px;
   z-index:6;
@@ -249,7 +250,9 @@
   align-self:center;
 }
   body.memos-share-modal-open .modal.memos-share-modal .modal-close-button,
-  body.bc-mobile-force-top.memos-share-modal-open .modal.memos-share-modal .modal-close-button {
+  body.memos-share-modal-open .modal.memos-share-modal .modal-header-button,
+  body.bc-mobile-force-top.memos-share-modal-open .modal.memos-share-modal .modal-close-button ,
+  body.bc-mobile-force-top.memos-share-modal-open .modal.memos-share-modal .modal-header-button {
   top:6px;
   right:6px;
   width:32px;

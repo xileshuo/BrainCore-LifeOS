@@ -108,10 +108,9 @@
   max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 20px);
   margin: 0 auto;
 }
-  .lifeos-overlay-close,
-  .plg-overlay-close {
-  top: 8px;
-  right: 8px;
+  .lifeos-overlay-close {
+  top: auto;
+  right: auto;
   width: var(--lifeos-hit-target);
   height: var(--lifeos-hit-target);
 }
@@ -157,10 +156,53 @@
   max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 16px);
 }
   .lifeos-modal .modal-close-button,
-  .bc-update-modal .modal-close-button {
+  .lifeos-modal .modal-header-button,
+  .bc-update-modal .modal-close-button,
+  .bc-update-modal .modal-header-button {
   top: 8px;
   right: 8px;
 }
+}
+/* 原生界面：关闭键留在标题栏，并让出右上角系统按钮 */
+.lifeos-overlay-head > .lifeos-overlay-close {
+  position: relative;
+  top: auto;
+  right: auto;
+  margin-left: auto;
+}
+body.has-native-chrome .lifeos-overlay-head,
+body.is-native-sheet .lifeos-overlay-head {
+  padding-inline-end: 56px;
+}
+body.has-native-chrome .bc-modal-container .modal-header-button,
+body.has-native-chrome .bc-modal-container .modal-close-button,
+body.has-native-chrome .bc-capsule-modal .modal-header-button,
+body.has-native-chrome .bc-capsule-modal .modal-close-button,
+body.has-native-chrome .bc-material-dialog .modal-header-button,
+body.has-native-chrome .bc-material-dialog .modal-close-button,
+body.has-native-chrome .bc-update-modal .modal-header-button,
+body.has-native-chrome .bc-update-modal .modal-close-button,
+body.has-native-chrome .lifeos-modal .modal-header-button,
+body.has-native-chrome .lifeos-modal .modal-close-button,
+body.has-native-chrome .memos-share-modal .modal-header-button,
+body.has-native-chrome .memos-share-modal .modal-close-button,
+body.has-native-chrome .bc-ios-quick-modal .modal-header-button,
+body.has-native-chrome .bc-ios-quick-modal .modal-close-button,
+body.is-native-sheet .bc-modal-container .modal-header-button,
+body.is-native-sheet .bc-modal-container .modal-close-button,
+body.is-native-sheet .bc-capsule-modal .modal-header-button,
+body.is-native-sheet .bc-capsule-modal .modal-close-button,
+body.is-native-sheet .bc-material-dialog .modal-header-button,
+body.is-native-sheet .bc-material-dialog .modal-close-button,
+body.is-native-sheet .bc-update-modal .modal-header-button,
+body.is-native-sheet .bc-update-modal .modal-close-button,
+body.is-native-sheet .lifeos-modal .modal-header-button,
+body.is-native-sheet .lifeos-modal .modal-close-button,
+body.is-native-sheet .memos-share-modal .modal-header-button,
+body.is-native-sheet .memos-share-modal .modal-close-button,
+body.is-native-sheet .bc-ios-quick-modal .modal-header-button,
+body.is-native-sheet .bc-ios-quick-modal .modal-close-button {
+  inset-inline-end: 52px;
 }
 .lifeos-mobile-top-spacer,
 .plg-mobile-top-spacer,

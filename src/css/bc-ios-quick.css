@@ -354,6 +354,10 @@
                 }
             }
 
+.bc-ios-quick-modal .sb-task-empty-line {
+    margin-top: 4px;
+    padding: 8px 4px 4px;
+}
 .bcq-capture-shell .bcq-capture-hint {
     text-align: center;
     font-size: 11px;

@@ -1,7 +1,7 @@
 const USAGE_GUIDE_PATH = "BrainCore LifeOS 插件使用说明.md";
 const USAGE_GUIDE_BASENAME = "BrainCore LifeOS 插件使用说明";
 const USAGE_GUIDE_FOLDER = "使用说明（看完可删）";
-const USAGE_GUIDE_VERSION = "2026-09-15-braincore-guide-v25";
+const USAGE_GUIDE_VERSION = "2026-12-28-braincore-guide-v26";
 const GUIDE_VERSION_RE = /<!--\s*bc-guide-version:([^>]+)\s*-->/;
 const SHORTCUTS_GUIDE_PATH = "BrainCore快捷指令使用指南.md";
 const SHORTCUTS_GUIDE_CANDIDATES = [

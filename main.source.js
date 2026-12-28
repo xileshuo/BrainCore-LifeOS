@@ -1,6 +1,6 @@
 const { Plugin, ItemView, WorkspaceLeaf, Modal, Notice, Menu, debounce, PluginSettingTab, Setting, requestUrl, Platform, TFile, normalizePath, FuzzySuggestModal, setIcon } = require('obsidian');
 
-const PLUGIN_VERSION = "4.1.24";
+const PLUGIN_VERSION = "4.1.25";
 const PLUGIN_WEEKLY_PROFILE = "personal";
 const PLUGIN_TRIAL_HOURS = 0;
 /** 构建时注入 docs/templates/文件墙.md；勿手写简易 dv.table 占位 */
@@ -32,7 +32,7 @@ function getLifeOsVaultKey(app, suffix) {
 
 function maybeShowLifeOsSuitePrompt(app, selfId, selfName) {
     const catalog = [
-        { id: "plain-ledger", name: "PlainLedger" },
+        { id: "plain-ledger", name: "PlainLedger", altIds: ["plain-ledger-personal"] },
         { id: "jinianri", name: "纪念日" },
         { id: "braincore-lifeos", name: "BrainCore LifeOS", altIds: ["braincore-lifeos-personal", "braincore-dashboard"] },
     ];
@@ -925,20 +925,20 @@ function getUsageGuideSummarySection() {
 
 BrainCore LifeOS 体验版提供 ${getTrialHoursLabel()} 全功能体验，到期激活后永久使用。
 
-它把 **时间进度、快捷捕捉、待办总览、习惯打卡、每日金句、数据统计、周工作模板** 集中到一个固定入口，帮助你的知识库每天持续运转。`;
+它把 **日历与天气、时间进度、快捷捕捉、待办总览、习惯打卡、每日金句、数据统计、周工作模板** 集中到一个固定入口，帮助你的知识库每天持续运转。`;
     }
     if (isCommercialWeeklyProfile()) {
         return `## 十四、一句话总结
 
 BrainCore LifeOS 公版是面向《日拱一卒》等工作库的 Obsidian 侧边栏控制台，${isLicenseRequired() ? "激活后永久使用" : "免激活即可使用"}。
 
-它把 **时间进度、快捷捕捉、待办总览、习惯打卡、每日金句、数据统计、周工作模板** 集中到一个固定入口，帮助你的知识库每天持续运转。`;
+它把 **日历与天气、时间进度、快捷捕捉、待办总览、习惯打卡、每日金句、数据统计、周工作模板** 集中到一个固定入口，帮助你的知识库每天持续运转。`;
     }
     return `## 十四、一句话总结
 
 BrainCore LifeOS 个人版是你的 Obsidian 侧边栏控制台，免激活即可使用。
 
-它把 **时间进度、快捷捕捉、待办总览、习惯打卡、每日金句、数据统计、周工作模板** 集中到一个固定入口，帮助你的知识库每天持续运转。`;
+它把 **日历与天气、时间进度、快捷捕捉、待办总览、习惯打卡、每日金句、数据统计、周工作模板** 集中到一个固定入口，帮助你的知识库每天持续运转。`;
 }
 
 function wrapUsageGuideContent(raw) {
@@ -2126,6 +2126,158 @@ async function bcFetchWeatherAt(lat, lon) {
     }
 }
 
+const BC_WEATHER_CACHE_KEY = "sb-weather-cache-g";
+const BC_WEATHER_DAY_CACHE_KEY = "sb-weather-day-h";
+const BC_WEATHER_TTL_MS = 3600000;
+const BC_WEATHER_FAIL_TEXT = "🌤️ 天气暂不可用";
+const BC_WEATHER_NONE_TEXT = "暂无该日天气";
+const BC_WEATHER_LOADING_TEXT = "🌤️ 天气加载中";
+const BC_WEATHER_DAILY_FIELDS = "weather_code,temperature_2m_max,temperature_2m_min,wind_speed_10m_max";
+
+function bcWeatherTextOf(value) {
+    if (!value) return "";
+    const parsed = new DOMParser().parseFromString(String(value), "text/html");
+    return String(parsed.body?.textContent || "").replace(/\s+/g, " ").trim();
+}
+
+function bcWeatherNoneError() {
+    const err = new Error("weather day unavailable");
+    err.code = "BC_WEATHER_NONE";
+    return err;
+}
+
+function bcWeatherDayOffset(dateKey) {
+    const today = bcParseKey(bcDateKey(new Date()));
+    const day = bcParseKey(dateKey);
+    if (!today || !day) return null;
+    return Math.round((day.getTime() - today.getTime()) / 86400000);
+}
+
+function bcFormatTempC(value) {
+    const n = Number(value);
+    return Number.isFinite(n) ? `${n.toFixed(1)}°C` : "—";
+}
+
+function bcFormatDailyWeather(code, tMin, tMax, wind) {
+    const m = BC_WEATHER_CODE_MAP[code] || { i: "☁️", t: "未知" };
+    const windN = Number(wind);
+    const windText = Number.isFinite(windN) ? windN : "—";
+    const min = Number(tMin);
+    const max = Number(tMax);
+    const range = Number.isFinite(min) && Number.isFinite(max)
+        ? `${min.toFixed(1)}–${max.toFixed(1)}°C`
+        : `${bcFormatTempC(tMin)} / ${bcFormatTempC(tMax)}`;
+    return `${m.i} ${m.t} · ${range} · ${windText}km/h`;
+}
+
+function bcFormatOpenMeteoDaily(data, dateKey) {
+    const daily = data?.daily;
+    const idx = Array.isArray(daily?.time) ? daily.time.indexOf(dateKey) : -1;
+    if (idx < 0) throw new Error("open-meteo day missing");
+    const code = daily.weather_code?.[idx];
+    const tMin = daily.temperature_2m_min?.[idx];
+    const tMax = daily.temperature_2m_max?.[idx];
+    if (code == null || tMin == null || tMax == null) throw new Error("open-meteo day incomplete");
+    return bcFormatDailyWeather(code, tMin, tMax, daily.wind_speed_10m_max?.[idx]);
+}
+
+function bcFormatWttrDay(data, dateKey) {
+    const day = (data?.weather || []).find((item) => item?.date === dateKey);
+    if (!day) throw new Error("wttr day missing");
+    const noon = day.hourly?.[4] || day.hourly?.[0] || {};
+    const langZh = noon.lang_zh?.[0]?.value || "";
+    const rawDesc = (/[\u4e00-\u9fff]/.test(langZh) ? langZh : "") || noon.weatherDesc?.[0]?.value || langZh || "未知";
+    const text = bcWttrDescToZh(rawDesc);
+    return `${bcPickWttrIcon(text)} ${text} · ${day.mintempC}–${day.maxtempC}°C · ${noon.windspeedKmph ?? "—"}km/h`;
+}
+
+async function bcFetchOpenMeteoDaily(latN, lonN, dateKey, offset) {
+    if (offset > 15) throw bcWeatherNoneError();
+    if (offset >= -92) {
+        const pastDays = offset < 0 ? Math.min(92, Math.abs(offset)) : 0;
+        const forecastDays = offset > 0 ? Math.min(16, offset + 1) : 1;
+        const data = await bcFetchJsonWithTimeout(
+            `https://api.open-meteo.com/v1/forecast?latitude=${latN}&longitude=${lonN}&daily=${BC_WEATHER_DAILY_FIELDS}&timezone=auto&past_days=${pastDays}&forecast_days=${forecastDays}`,
+            6000
+        );
+        return bcFormatOpenMeteoDaily(data, dateKey);
+    }
+    const data = await bcFetchJsonWithTimeout(
+        `https://archive-api.open-meteo.com/v1/archive?latitude=${latN}&longitude=${lonN}&start_date=${dateKey}&end_date=${dateKey}&daily=${BC_WEATHER_DAILY_FIELDS}&timezone=auto`,
+        8000
+    );
+    try {
+        return bcFormatOpenMeteoDaily(data, dateKey);
+    } catch (e) {
+        throw bcWeatherNoneError();
+    }
+}
+
+async function bcFetchWeatherForDate(lat, lon, dateKey) {
+    const latN = Number(lat);
+    const lonN = Number(lon);
+    if (!Number.isFinite(latN) || !Number.isFinite(lonN)) throw new Error("invalid coords");
+    const key = bcParseKey(dateKey) ? dateKey : bcDateKey(new Date());
+    if (key === bcDateKey(new Date())) return bcFetchWeatherAt(latN, lonN);
+    const offset = bcWeatherDayOffset(key);
+    if (offset == null) throw new Error("invalid date");
+    if (offset > 15) throw bcWeatherNoneError();
+    try {
+        return await bcFetchOpenMeteoDaily(latN, lonN, key, offset);
+    } catch (primaryErr) {
+        if (primaryErr?.code === "BC_WEATHER_NONE") throw primaryErr;
+        console.warn("[BrainCore] open-meteo 按日天气失败，改用备用源:", primaryErr);
+        const data = await bcFetchJsonWithTimeout(
+            `https://wttr.in/${encodeURIComponent(`${latN},${lonN}`)}?format=j1&lang=zh`,
+            8000,
+            { "User-Agent": "BrainCore-LifeOS" }
+        );
+        return bcFormatWttrDay(data, key);
+    }
+}
+
+function bcReadTodayWeatherCache() {
+    try {
+        const cached = JSON.parse(sessionStorage.getItem(BC_WEATHER_CACHE_KEY) || "null");
+        const text = bcWeatherTextOf(cached?.text || cached?.html);
+        if (!text || text.includes("定位中") || text.includes("天气加载中") || text.includes("天气暂不可用")) return "";
+        if (Date.now() - (cached?.ts || 0) >= BC_WEATHER_TTL_MS) return "";
+        return text;
+    } catch (e) {
+        return "";
+    }
+}
+
+function bcReadWeatherDayCache(dateKey) {
+    try {
+        const map = JSON.parse(sessionStorage.getItem(BC_WEATHER_DAY_CACHE_KEY) || "null") || {};
+        const hit = map?.[dateKey];
+        const text = bcWeatherTextOf(hit?.text);
+        if (!text || text.includes("天气加载中") || text.includes("天气暂不可用")) return "";
+        if (Date.now() - (hit?.ts || 0) >= BC_WEATHER_TTL_MS) return "";
+        return text;
+    } catch (e) {
+        return "";
+    }
+}
+
+function bcWriteWeatherDayCache(dateKey, text) {
+    if (!dateKey || !text || text.includes("天气加载中") || text.includes("天气暂不可用")) return;
+    try {
+        const map = JSON.parse(sessionStorage.getItem(BC_WEATHER_DAY_CACHE_KEY) || "null") || {};
+        map[dateKey] = { ts: Date.now(), text };
+        sessionStorage.setItem(BC_WEATHER_DAY_CACHE_KEY, JSON.stringify(map));
+    } catch (e) { /* ignore */ }
+}
+
+function bcClearWeatherCaches(includeGeo = true) {
+    try {
+        sessionStorage.removeItem(BC_WEATHER_CACHE_KEY);
+        sessionStorage.removeItem(BC_WEATHER_DAY_CACHE_KEY);
+        if (includeGeo) sessionStorage.removeItem("sb-geo-cache-f");
+    } catch (e) { /* ignore */ }
+}
+
 async function bcFetchGeoCoords() {
     // 社区审核：不用 IP 定位库；仅系统定位（需用户授权）
     if (typeof navigator === "undefined" || !navigator.geolocation) {
@@ -2867,7 +3019,7 @@ const DEFAULT_SETTINGS = {
     weatherAutoLocate: false,
     habitsConfig: [ { id: "fitness", n: "健身", i: "🏋️" }, { id: "reading", n: "阅读", i: "📖" }, { id: "nosmoking", n: "戒烟", i: "🚭" } ],
     colorTodo: "#FAF9DE", colorMeeting: "#E3EDCD", colorWeekly: "#DCE2F1", colorDaily: "#FDE6E0",
-    modules: [ { id: 'greeting', name: '问候+天气+进度+金句', enabled: true }, { id: 'progress', name: '时间进度', enabled: true }, { id: 'buttons', name: '快捷捕捉', enabled: true }, { id: 'tasks', name: '待办总览', enabled: true }, { id: 'habits', name: '习惯打卡', enabled: true }, { id: 'quote', name: '每日金句', enabled: true }, { id: 'stats', name: '数据统计', enabled: true } ]
+    modules: [ { id: 'greeting', name: '日历与天气', enabled: true }, { id: 'progress', name: '时间进度', enabled: true }, { id: 'buttons', name: '快捷捕捉', enabled: true }, { id: 'tasks', name: '待办总览', enabled: true }, { id: 'habits', name: '习惯打卡', enabled: true }, { id: 'quote', name: '每日金句', enabled: true }, { id: 'stats', name: '数据统计', enabled: true } ]
 };
 
 const ICONS = { zap:`<svg viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`, clock:`<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>`, mic:`<svg viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="22"></line></svg>`, moments:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/><path d="M4 17v2"/><path d="M5 18H3"/></svg>`, archive:`<svg viewBox="0 0 24 24"><polyline points="21 8 21 21 3 21 3 8"/><rect x="1" y="3" width="22" height="5"/><line x1="10" y1="12" x2="14" y2="12"/></svg>`, expand: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>`, upload: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>`, tag:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/></svg>`, uList:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="3" cy="6" r="1"/><circle cx="3" cy="12" r="1"/><circle cx="3" cy="18" r="1"/></svg>`, oList:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="10" y1="6" x2="21" y2="6"/><line x1="10" y1="12" x2="21" y2="12"/><line x1="10" y1="18" x2="21" y2="18"/><path d="M4 6h1v4"/><path d="M4 10h2"/><path d="M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"/></svg>`, time:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>`, flag:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" x2="4" y1="22" y2="15"/></svg>`, doc:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>`, temp:`<svg viewBox="0 0 24 24"><path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"></path></svg>`, wind:`<svg viewBox="0 0 24 24"><path d="M12.8 19.6A2 2 0 1 0 14 16H2"/><path d="M17.5 8a2.5 2.5 0 1 1 2 2H2"/><path d="M9.8 4.4A2 2 0 1 1 11 8H2"/></svg>` };
@@ -4274,17 +4426,14 @@ class BrainCoreSettingsTab extends PluginSettingTab {
         const weatherCard = gridWrapper.createDiv();
         weatherCard.className = "bc-settings-block";
         addBcBlockTitle(weatherCard, "🌤️ 天气定位");
-        weatherCard.createEl('p', { text: '优先按当前位置抓取天气。抓不到时，用下方已填经纬度再取一次。主源失败会改用备用源，仍失败才显示暂不可用。开启「自动定位」会请求系统定位权限（不访问第三方 IP 库）；你已手动改过经纬度时不会覆盖。', cls: 'setting-item-description' });
+        weatherCard.createEl('p', { text: '天气显示在日历日期下面，居中一行。优先按当前位置抓取。抓不到时，用下方已填经纬度再取一次。主源失败会改用备用源，仍失败才显示暂不可用。点某一天会换成那一天的天气：今天是当前天气，其他日期是当天预报或历史天气。开启「自动定位」会请求系统定位权限（不访问第三方 IP 库）；你已手动改过经纬度时不会覆盖。', cls: 'setting-item-description' });
         
         const markWeatherCoordsCustom = async () => {
             this.plugin.settings.weatherCoordsCustom = true;
             await this.plugin.saveSettings();
         };
         const clearWeatherCaches = () => {
-            try {
-                sessionStorage.removeItem("sb-weather-cache-g");
-                sessionStorage.removeItem("sb-geo-cache-f");
-            } catch (_) { /* ignore */ }
+            bcClearWeatherCaches();
             this.app.workspace.trigger("braincore:refresh");
         };
         new Setting(weatherCard).setName('自动网络定位').setDesc('关闭后仅使用下方坐标，不向 IP 定位接口发请求。').addToggle(toggle => toggle
@@ -4310,7 +4459,7 @@ class BrainCoreSettingsTab extends PluginSettingTab {
         const modulesCard = modulesGrid.createDiv();
         modulesCard.className = "bc-settings-block";
         addBcBlockTitle(modulesCard, "🧩 模块自由组合");
-        modulesCard.createEl('p', { text: '开关模块，用上移/下移排序，或拖拽把手。误操作可撤销上一次排序。', cls: 'setting-item-description' });
+        modulesCard.createEl('p', { text: '模块为：日历与天气、时间进度、快捷捕捉、待办总览、习惯打卡、每日金句、数据统计。可开关，用上移/下移排序，或拖拽把手。误操作可撤销上一次排序。', cls: 'setting-item-description' });
         const modulesLive = modulesCard.createDiv({ cls: "bc-reorder-live", attr: { "aria-live": "polite" } });
         let modulesUndo = null;
         
@@ -4325,14 +4474,6 @@ class BrainCoreSettingsTab extends PluginSettingTab {
                 if (!mod || seen.has(id)) continue;
                 next.push(mod);
                 seen.add(id);
-                if (id === "greeting") {
-                    for (const hid of ["progress", "quote"]) {
-                        if (byId[hid] && !seen.has(hid)) {
-                            next.push(byId[hid]);
-                            seen.add(hid);
-                        }
-                    }
-                }
             }
             for (const m of this.plugin.settings.modules) {
                 if (!seen.has(m.id)) next.push(m);
@@ -4354,29 +4495,13 @@ class BrainCoreSettingsTab extends PluginSettingTab {
             modulesLive.setText("已撤销模块排序");
         });
         this.plugin.settings.modules.forEach((mod) => {
-            // 进度 / 金句已并入问候英雄块，设置里不再单独列出
-            if (mod.id === "progress" || mod.id === "quote") return;
             const settingItem = new Setting(sortContainer)
                 .addToggle(toggle => toggle.setValue(mod.enabled).onChange(async (v) => {
                     mod.enabled = v;
-                    if (mod.id === "greeting") {
-                        this.plugin.settings.modules.forEach((m) => {
-                            if (m.id === "progress" || m.id === "quote") m.enabled = v;
-                        });
-                    }
                     await this.plugin.saveSettings();
                     this.app.workspace.trigger("braincore:refresh");
                 }));
-            if (mod.id === "greeting") {
-                settingItem.setName("");
-                settingItem.nameEl.empty();
-                settingItem.nameEl.addClass("bc-module-name-multiline");
-                settingItem.nameEl.createDiv({ text: "问候+天气+" });
-                settingItem.nameEl.createDiv({ text: "进度+金句" });
-                settingItem.settingEl.dataset.id = mod.id;
-            } else {
-                settingItem.setName(mod.name);
-            }
+            settingItem.setName(mod.name);
             const upBtn = settingItem.controlEl.createEl("button", { text: "↑", cls: "bc-reorder-btn", attr: { type: "button", "aria-label": `上移${mod.name}` } });
             const downBtn = settingItem.controlEl.createEl("button", { text: "↓", cls: "bc-reorder-btn", attr: { type: "button", "aria-label": `下移${mod.name}` } });
             const dragHandle = document.createElement('div');
@@ -4396,7 +4521,7 @@ class BrainCoreSettingsTab extends PluginSettingTab {
             upBtn.addEventListener("click", () => { void moveRow(-1); });
             downBtn.addEventListener("click", () => { void moveRow(1); });
            // 💻 保留电脑端原生鼠标拖拽
-            el.addEventListener('dragstart', (e) => { draggedItem = el; modulesUndo = snapshotModules(); e.dataTransfer.effectAllowed = 'move'; setTimeout(() => el.style.opacity = '0.4', 0); });
+            el.addEventListener('dragstart', (e) => { draggedItem = el; modulesUndo = snapshotModules(); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', mod.id); setTimeout(() => el.style.opacity = '0.4', 0); });
             el.addEventListener('dragend', async (e) => { el.style.opacity = '1'; draggedItem = null; await commitModuleOrder("模块顺序已更新"); });
             el.addEventListener('dragover', (e) => { e.preventDefault(); if (!draggedItem || draggedItem === el) return; const bounding = el.getBoundingClientRect(); const offset = bounding.y + (bounding.height / 2); if (e.clientY > offset) el.parentNode.insertBefore(draggedItem, el.nextSibling); else el.parentNode.insertBefore(draggedItem, el); });
             
@@ -4613,6 +4738,556 @@ class BrainCoreSettingsTab extends PluginSettingTab {
     }
 }
 
+const BC_HOLIDAY_FALLBACK = {
+    "2026-01-01": ["元旦", true], "2026-01-02": ["休", true], "2026-01-03": ["休", true], "2026-01-04": ["班", false],
+    "2026-02-14": ["班", false], "2026-02-15": ["春节", true], "2026-02-16": ["休", true], "2026-02-17": ["休", true], "2026-02-18": ["休", true], "2026-02-19": ["休", true], "2026-02-20": ["休", true], "2026-02-21": ["休", true], "2026-02-22": ["休", true], "2026-02-23": ["休", true], "2026-02-28": ["班", false],
+    "2026-04-04": ["清明", true], "2026-04-05": ["休", true], "2026-04-06": ["休", true],
+    "2026-05-01": ["劳动节", true], "2026-05-02": ["休", true], "2026-05-03": ["休", true], "2026-05-04": ["休", true], "2026-05-05": ["休", true], "2026-05-09": ["班", false],
+    "2026-06-01": ["儿童节", false], "2026-06-19": ["端午节", true], "2026-06-20": ["休", true], "2026-06-21": ["休", true],
+    "2026-09-20": ["班", false], "2026-09-25": ["中秋节", true], "2026-09-26": ["休", true], "2026-09-27": ["休", true],
+    "2026-10-01": ["国庆节", true], "2026-10-02": ["休", true], "2026-10-03": ["休", true], "2026-10-04": ["休", true], "2026-10-05": ["休", true], "2026-10-06": ["休", true], "2026-10-07": ["休", true], "2026-10-10": ["班", false],
+    "2027-01-01": ["元旦", true], "2027-01-02": ["休", true], "2027-01-03": ["休", true],
+    "2027-02-05": ["除夕", true], "2027-02-06": ["春节", true], "2027-02-07": ["休", true], "2027-02-08": ["休", true], "2027-02-09": ["休", true], "2027-02-10": ["休", true], "2027-02-11": ["休", true], "2027-02-12": ["休", true],
+};
+const bcHolidayOnline = {};
+const bcHolidayInflight = {};
+
+function bcPad2(n) { return String(n).padStart(2, "0"); }
+function bcDateKey(date) {
+    return `${date.getFullYear()}-${bcPad2(date.getMonth() + 1)}-${bcPad2(date.getDate())}`;
+}
+function bcParseKey(key) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(key || ""));
+    if (!m) return null;
+    return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+}
+function bcAddDays(date, days) {
+    return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
+}
+function bcMondayOf(date) {
+    const dow = date.getDay();
+    const offset = dow === 0 ? 6 : dow - 1;
+    return bcAddDays(date, -offset);
+}
+function bcIsoWeek(date) {
+    const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+    const day = d.getUTCDay() || 7;
+    d.setUTCDate(d.getUTCDate() + 4 - day);
+    const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+    return Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
+}
+function bcCompactHolidayName(name, isOffDay) {
+    if (!isOffDay) return "班";
+    const text = String(name || "");
+    if (text.includes("元旦")) return "元旦";
+    if (text.includes("春节")) return "春节";
+    if (text.includes("清明")) return "清明";
+    if (text.includes("劳动")) return "劳动节";
+    if (text.includes("端午")) return "端午节";
+    if (text.includes("中秋")) return "中秋节";
+    if (text.includes("国庆")) return "国庆节";
+    return text || "休";
+}
+function bcQingmingDay(year) {
+    const y = year % 100;
+    if (year >= 2000 && year <= 2099) return Math.floor(y * 0.2422 + 4.81) - Math.floor(y / 4);
+    if (year >= 1900 && year <= 1999) return Math.floor(y * 0.2422 + 5.59) - Math.floor(y / 4);
+    return 4;
+}
+function bcLunarParts(date) {
+    try {
+        const parts = new Intl.DateTimeFormat("zh-CN-u-ca-chinese", { month: "long", day: "numeric" }).formatToParts(date);
+        const numeric = new Intl.DateTimeFormat("zh-CN-u-ca-chinese", { month: "numeric", day: "numeric" }).formatToParts(date);
+        const monthText = parts.find((p) => p.type === "month")?.value || "";
+        const monthNum = Number(numeric.find((p) => p.type === "month")?.value || 0);
+        const day = Number(parts.find((p) => p.type === "day")?.value || 0);
+        return { monthText, monthNum, day, leap: monthText.includes("闰") };
+    } catch (e) {
+        return { monthText: "", day: 0 };
+    }
+}
+function bcLunarLabel(date) {
+    const { monthText, day } = bcLunarParts(date);
+    const dayNames = ["初一","初二","初三","初四","初五","初六","初七","初八","初九","初十","十一","十二","十三","十四","十五","十六","十七","十八","十九","二十","廿一","廿二","廿三","廿四","廿五","廿六","廿七","廿八","廿九","三十"];
+    if (day === 1 && monthText) return monthText.replace(/月$/, "") + "月";
+    if (day >= 1 && day <= 30) return dayNames[day - 1];
+    return "";
+}
+function bcDynamicFestival(date) {
+    const year = date.getFullYear();
+    const month = date.getMonth() + 1;
+    const day = date.getDate();
+    if (month === 1 && day === 1) return ["元旦", true];
+    if (month === 5 && day === 1) return ["劳动节", true];
+    if (month === 10 && day === 1) return ["国庆节", true];
+    if (month === 4 && day === bcQingmingDay(year)) return ["清明", true];
+    const lunar = bcLunarParts(date);
+    if (!lunar.leap && lunar.monthNum === 1 && lunar.day === 1) return ["春节", true];
+    if (!lunar.leap && lunar.monthNum === 5 && lunar.day === 5) return ["端午节", true];
+    if (!lunar.leap && lunar.monthNum === 8 && lunar.day === 15) return ["中秋节", true];
+    return null;
+}
+function bcHolidayEntry(date) {
+    const key = bcDateKey(date);
+    const year = date.getFullYear();
+    const online = bcHolidayOnline[year];
+    if (online && online[key]) return online[key];
+    if (BC_HOLIDAY_FALLBACK[key]) return BC_HOLIDAY_FALLBACK[key];
+    return bcDynamicFestival(date);
+}
+function bcReadHolidayCache(year) {
+    try {
+        const raw = localStorage.getItem(`bc-holiday-cn-${year}`);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== "object" || !parsed.map) return null;
+        return parsed;
+    } catch (e) {
+        return null;
+    }
+}
+function bcApplyHolidayPayload(year, payload) {
+    const map = {};
+    (payload?.days || []).forEach((day) => {
+        if (!day?.date) return;
+        map[day.date] = [bcCompactHolidayName(day.name, !!day.isOffDay), !!day.isOffDay];
+    });
+    bcHolidayOnline[year] = map;
+    try {
+        localStorage.setItem(`bc-holiday-cn-${year}`, JSON.stringify({ ts: Date.now(), map }));
+    } catch (e) { /* ignore */ }
+}
+async function bcFetchHolidayYear(year, force) {
+    if (!force) {
+        if (bcHolidayOnline[year]) return false;
+        const cached = bcReadHolidayCache(year);
+        if (cached?.map) {
+            bcHolidayOnline[year] = cached.map;
+            if (Date.now() - (cached.ts || 0) < 7 * 86400000) return false;
+        }
+    }
+    if (bcHolidayInflight[year]) return bcHolidayInflight[year];
+    const urls = [
+        `https://fastly.jsdelivr.net/gh/NateScarlet/holiday-cn@master/${year}.json`,
+        `https://cdn.jsdelivr.net/gh/NateScarlet/holiday-cn@master/${year}.json`,
+        `https://raw.githubusercontent.com/NateScarlet/holiday-cn/master/${year}.json`,
+    ];
+    bcHolidayInflight[year] = (async () => {
+        for (const url of urls) {
+            try {
+                const res = await requestUrl({ url, method: "GET", throw: false });
+                if (res.status < 200 || res.status >= 300) continue;
+                const payload = typeof res.json === "object" ? res.json : JSON.parse(res.text || "{}");
+                if (!Array.isArray(payload?.days)) continue;
+                bcApplyHolidayPayload(year, payload);
+                return true;
+            } catch (e) { /* try next */ }
+        }
+        return false;
+    })();
+    try {
+        return await bcHolidayInflight[year];
+    } finally {
+        delete bcHolidayInflight[year];
+    }
+}
+function bcCalendarState(view) {
+    const today = bcDateKey(new Date());
+    if (!view._bcCal) view._bcCal = { mode: "week", anchor: today, selected: today };
+    if (!bcParseKey(view._bcCal.anchor)) view._bcCal.anchor = today;
+    if (!bcParseKey(view._bcCal.selected)) view._bcCal.selected = today;
+    if (view._bcCal.mode !== "month") view._bcCal.mode = "week";
+    return view._bcCal;
+}
+function bcVisibleDates(state) {
+    const anchor = bcParseKey(state.anchor) || new Date();
+    if (state.mode === "month") {
+        const first = new Date(anchor.getFullYear(), anchor.getMonth(), 1);
+        const last = new Date(anchor.getFullYear(), anchor.getMonth() + 1, 0);
+        const start = bcMondayOf(first);
+        const end = bcAddDays(bcMondayOf(last), 6);
+        const dates = [];
+        for (let cursor = start; cursor <= end; cursor = bcAddDays(cursor, 1)) dates.push(cursor);
+        return dates;
+    }
+    const monday = bcMondayOf(anchor);
+    return Array.from({ length: 7 }, (_, i) => bcAddDays(monday, i));
+}
+function bcRevealWorkFolder(app, folderPath) {
+    const folder = app.vault.getAbstractFileByPath(folderPath);
+    if (!folder) {
+        new Notice(`还没有 ${folderPath}`);
+        return;
+    }
+    const explorerPlugin = app.internalPlugins?.getPluginById?.("file-explorer");
+    const explorer = explorerPlugin?.instance;
+    try { explorerPlugin?.enable?.(); } catch (_) { /* ignore */ }
+    if (app.workspace.leftSplit?.collapsed) app.workspace.leftSplit.expand();
+    if (typeof explorer?.revealInFolder === "function") {
+        explorer.revealInFolder(folder);
+        return;
+    }
+    new Notice(folderPath);
+}
+async function bcOpenCalendarScope(view, date, scope) {
+    const plugin = view?.plugin;
+    const app = view?.app;
+    const moment = window.moment;
+    if (!plugin || !app || !moment || !date) return;
+    const base = String(plugin.settings.pathWork || "Work").replace(/\/$/, "");
+    const year = date.getFullYear();
+    const month = date.getMonth() + 1;
+    if (scope === "year") {
+        bcRevealWorkFolder(app, `${base}/${year}`);
+        return;
+    }
+    if (scope === "quarter" || scope === "month") {
+        bcRevealWorkFolder(app, `${base}/${year}/${month}月`);
+        return;
+    }
+    const stamp = moment(bcDateKey(date));
+    const file = plugin.findWeeklyWorkFile(stamp) || await plugin.getOrCreateWeeklyWorkFile(stamp);
+    if (!file) {
+        new Notice("打不开这一周的工作文件");
+        return;
+    }
+    if (scope === "day") {
+        const dayNames = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
+        const heading = `@${stamp.format("YYYY/MM/DD")} ${dayNames[date.getDay()]}`;
+        const content = await app.vault.read(file);
+        if (content.includes(heading)) {
+            await app.workspace.openLinkText(`${file.path}#${heading}`, "", false);
+            return;
+        }
+        await app.workspace.getLeaf(false).openFile(file);
+        new Notice("这一周的工作文件里没有这一天的每日追踪");
+        return;
+    }
+    await app.workspace.getLeaf(false).openFile(file);
+}
+function bcWeatherDisplayText(raw) {
+    const text = String(raw || "").replace(/^(此刻|当天) · /, "");
+    return text || BC_WEATHER_LOADING_TEXT;
+}
+
+function bcCalendarWeatherText(view) {
+    const selected = bcCalendarState(view).selected;
+    if (selected === bcDateKey(new Date())) {
+        const today = bcReadTodayWeatherCache();
+        if (today) return bcWeatherDisplayText(today);
+    }
+    return bcWeatherDisplayText(bcReadWeatherDayCache(selected) || BC_WEATHER_LOADING_TEXT);
+}
+
+function bcCalDayHint(key, selected) {
+    return key === selected ? "再点一次打开每日追踪" : "查看这一天的天气";
+}
+
+function bcWeatherCoordsReady(view) {
+    const settings = view?.plugin?.settings || {};
+    return Number.isFinite(parseFloat(settings.defaultLat)) && Number.isFinite(parseFloat(settings.defaultLon));
+}
+
+function bcFindCalendarWeatherEl(view) {
+    return view?._calHost?.querySelector?.(".sb-cal-weather")
+        || (view?._weatherElId ? view.containerEl?.querySelector?.(`#${view._weatherElId}`) : null);
+}
+
+function bcApplyCalendarWeather(view, text) {
+    const weatherEl = bcFindCalendarWeatherEl(view);
+    if (!weatherEl) return;
+    const value = bcWeatherDisplayText(text || BC_WEATHER_LOADING_TEXT);
+    const failed = value.includes("天气暂不可用");
+    weatherEl.setText(failed && !bcWeatherCoordsReady(view) ? `${value} · 点此填城市坐标` : value);
+    weatherEl.toggleClass("is-error", failed);
+    weatherEl.setAttr("role", failed ? "button" : "status");
+    if (failed) {
+        weatherEl.setAttr("tabindex", "0");
+        weatherEl.setAttr("aria-label", "天气加载失败，点击去设置城市坐标");
+    } else {
+        weatherEl.removeAttribute("tabindex");
+        weatherEl.removeAttribute("aria-label");
+    }
+}
+
+function bcBindCalendarWeather(weatherEl, view) {
+    const openWeatherSettings = (e) => {
+        if (!weatherEl.hasClass("is-error")) return;
+        e.preventDefault();
+        e.stopPropagation();
+        view.plugin.openBrainCoreSettings({ tab: "paths" });
+    };
+    weatherEl.addEventListener("click", openWeatherSettings);
+    weatherEl.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") openWeatherSettings(e);
+    });
+}
+
+async function bcRefreshCalendarWeather(view, coords) {
+    if (!view) return "";
+    if (coords && Number.isFinite(Number(coords.lat)) && Number.isFinite(Number(coords.lon))) {
+        view._weatherCoords = { lat: Number(coords.lat), lon: Number(coords.lon) };
+    }
+    const selected = bcCalendarState(view).selected;
+    const today = bcDateKey(new Date());
+    const cached = selected === today
+        ? (bcReadTodayWeatherCache() || bcReadWeatherDayCache(selected))
+        : bcReadWeatherDayCache(selected);
+    if (cached) {
+        bcApplyCalendarWeather(view, cached);
+        return cached;
+    }
+    const settings = view.plugin?.settings || {};
+    const use = view._weatherCoords || {
+        lat: parseFloat(settings.defaultLat) || 31.81,
+        lon: parseFloat(settings.defaultLon) || 119.97,
+    };
+    const req = (view._weatherReq = (view._weatherReq || 0) + 1);
+    bcApplyCalendarWeather(view, BC_WEATHER_LOADING_TEXT);
+    try {
+        const text = await bcFetchWeatherForDate(use.lat, use.lon, selected);
+        if (view._weatherReq !== req || bcCalendarState(view).selected !== selected) return "";
+        bcWriteWeatherDayCache(selected, text);
+        if (selected === today) {
+            sessionStorage.setItem(BC_WEATHER_CACHE_KEY, JSON.stringify({ ts: Date.now(), text }));
+            view.plugin?.notifyDataChanged?.("weather");
+        }
+        bcApplyCalendarWeather(view, text);
+        return text;
+    } catch (e) {
+        if (view._weatherReq !== req || bcCalendarState(view).selected !== selected) return "";
+        const text = e?.code === "BC_WEATHER_NONE" ? BC_WEATHER_NONE_TEXT : BC_WEATHER_FAIL_TEXT;
+        if (text === BC_WEATHER_NONE_TEXT) bcWriteWeatherDayCache(selected, text);
+        bcApplyCalendarWeather(view, text);
+        if (text === BC_WEATHER_FAIL_TEXT) console.warn("[BrainCore] 天气加载失败:", e);
+        return text;
+    }
+}
+
+function bcPaintCalendar(host, view) {
+    if (!host) return;
+    const state = bcCalendarState(view);
+    const selected = bcParseKey(state.selected) || new Date();
+    const todayKey = bcDateKey(new Date());
+    const dates = bcVisibleDates(state);
+    const anchor = bcParseKey(state.anchor) || selected;
+    view._calHost = host;
+    host.empty();
+    host.addClass("sb-cal");
+    host.setAttribute("data-mode", state.mode);
+
+    const top = host.createDiv({ cls: "sb-cal-top" });
+    const titleBtn = top.createEl("button", {
+        cls: "sb-cal-title",
+        text: `${selected.getMonth() + 1}月${selected.getDate()}日`,
+        attr: { type: "button", title: "打开这一天的每日追踪" },
+    });
+    const actions = top.createDiv({ cls: "sb-cal-actions" });
+    const todayBtn = actions.createEl("button", { cls: "sb-cal-today", text: "今天", attr: { type: "button", title: "回到今天" } });
+    const refreshBtn = actions.createEl("button", { cls: "sb-cal-icon", attr: { type: "button", title: "刷新节假日", "aria-label": "刷新节假日" } });
+    setIcon(refreshBtn, "refresh-cw");
+    const stepTitle = state.mode === "month" ? "个月" : "周";
+    const prevBtn = actions.createEl("button", { cls: "sb-cal-icon", attr: { type: "button", title: `上${stepTitle}`, "aria-label": "上一段" } });
+    setIcon(prevBtn, "chevron-left");
+    const nextBtn = actions.createEl("button", { cls: "sb-cal-icon", attr: { type: "button", title: `下${stepTitle}`, "aria-label": "下一段" } });
+    setIcon(nextBtn, "chevron-right");
+    const foldBtn = actions.createEl("button", { cls: "sb-cal-icon sb-cal-fold", attr: { type: "button", title: state.mode === "month" ? "收回当周" : "展开整月", "aria-label": "切换日历范围" } });
+    setIcon(foldBtn, state.mode === "month" ? "chevron-up" : "chevron-down");
+
+    const weatherEl = host.createDiv({
+        cls: "sb-weather-box sb-cal-weather",
+        text: bcCalendarWeatherText(view),
+        attr: {
+            id: view._weatherElId || "",
+            "aria-live": "polite",
+            "aria-atomic": "true",
+            role: "status",
+        },
+    });
+    if (!view._weatherElId) weatherEl.removeAttribute("id");
+    bcBindCalendarWeather(weatherEl, view);
+    bcApplyCalendarWeather(view, bcCalendarWeatherText(view));
+
+    const chips = host.createDiv({ cls: "sb-cal-chips" });
+    const quarter = Math.floor(selected.getMonth() / 3) + 1;
+    [
+        { text: `${selected.getFullYear()}`, scope: "year", title: "定位到这一年的文件夹" },
+        { text: `Q${quarter}`, scope: "quarter", title: "定位到这一月的文件夹" },
+        { text: `${selected.getMonth() + 1}月`, scope: "month", title: "定位到这一月的文件夹" },
+        { text: `第 ${bcIsoWeek(selected)} 周`, scope: "week", title: "打开这一周的工作文件" },
+    ].forEach((chip) => {
+        const btn = chips.createEl("button", { cls: "sb-cal-chip", text: chip.text, attr: { type: "button", title: chip.title } });
+        btn.addEventListener("click", (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            const current = bcParseKey(bcCalendarState(view).selected) || selected;
+            void bcOpenCalendarScope(view, current, chip.scope);
+        });
+    });
+
+    const grid = host.createDiv({ cls: "sb-cal-grid" });
+    if (grid) {
+        ["周", "一", "二", "三", "四", "五", "六", "日"].forEach((label, idx) => {
+            const dow = grid.createDiv({ cls: "sb-cal-dow", text: label });
+            if (idx === 6 || idx === 7) dow.addClass("is-weekend");
+        });
+        const todayMonday = bcDateKey(bcMondayOf(new Date()));
+        for (let row = 0; row < dates.length / 7; row++) {
+            const monday = dates[row * 7];
+            const weekEl = grid.createEl("button", { cls: "sb-cal-week", text: String(bcIsoWeek(monday)), attr: { type: "button", title: "打开这一周的工作文件" } });
+            if (bcDateKey(monday) === todayMonday) weekEl.addClass("is-current");
+            weekEl.addEventListener("click", (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                void bcOpenCalendarScope(view, monday, "week");
+            });
+            for (let col = 0; col < 7; col++) {
+                const date = dates[row * 7 + col];
+                const key = bcDateKey(date);
+                const inMonth = state.mode !== "month" || date.getMonth() === anchor.getMonth();
+                const holiday = bcHolidayEntry(date);
+                const sub = holiday ? holiday[0] : bcLunarLabel(date);
+                const cell = grid.createEl("button", {
+                    cls: "sb-cal-day",
+                    attr: { type: "button", "data-date": key, title: `${bcCalDayHint(key, state.selected)} · ${key} ${sub}` },
+                });
+                if (key === todayKey) cell.addClass("is-today");
+                if (key === state.selected) cell.addClass("is-selected");
+                if (!inMonth) cell.addClass("is-out");
+                if (holiday?.[1]) cell.addClass("is-off");
+                else if (holiday && holiday[0] === "班") cell.addClass("is-work");
+                else if (date.getDay() === 0 || date.getDay() === 6) cell.addClass("is-weekend");
+                cell.createSpan({ cls: "sb-cal-num", text: String(date.getDate()) });
+                cell.createSpan({ cls: "sb-cal-sub", text: sub });
+            }
+        }
+    }
+
+    const stop = (e) => { e.preventDefault(); e.stopPropagation(); };
+    titleBtn.addEventListener("click", (e) => {
+        stop(e);
+        const current = bcParseKey(bcCalendarState(view).selected);
+        if (current) void bcOpenCalendarScope(view, current, "day");
+    });
+    todayBtn.addEventListener("click", (e) => {
+        stop(e);
+        const today = bcDateKey(new Date());
+        state.anchor = today;
+        state.selected = today;
+        bcRepaintCalendar(host, view);
+    });
+    refreshBtn.addEventListener("click", async (e) => {
+        stop(e);
+        const years = [...new Set(dates.map((d) => d.getFullYear()))];
+        await Promise.all(years.map((year) => bcFetchHolidayYear(year, true)));
+        bcPaintCalendar(host, view);
+    });
+    const shiftFocus = (dir) => {
+        const base = bcParseKey(state.selected) || bcParseKey(state.anchor) || new Date();
+        let next;
+        if (state.mode === "month") {
+            const day = base.getDate();
+            next = new Date(base.getFullYear(), base.getMonth() + dir, 1);
+            const last = new Date(next.getFullYear(), next.getMonth() + 1, 0).getDate();
+            next.setDate(Math.min(day, last));
+        } else {
+            next = bcAddDays(base, dir * 7);
+        }
+        state.selected = bcDateKey(next);
+        state.anchor = state.selected;
+        bcRepaintCalendar(host, view);
+    };
+    prevBtn.addEventListener("click", (e) => {
+        stop(e);
+        shiftFocus(-1);
+    });
+    nextBtn.addEventListener("click", (e) => {
+        stop(e);
+        shiftFocus(1);
+    });
+    foldBtn.addEventListener("click", (e) => {
+        stop(e);
+        state.mode = state.mode === "month" ? "week" : "month";
+        bcRepaintCalendar(host, view);
+    });
+    grid?.addEventListener("click", (e) => {
+        const cell = e.target?.closest?.(".sb-cal-day");
+        if (!cell || !grid.contains(cell)) return;
+        stop(e);
+        const key = cell.getAttribute("data-date");
+        if (!bcParseKey(key)) return;
+        if (state.selected === key) {
+            void bcOpenCalendarScope(view, bcParseKey(key), "day");
+            return;
+        }
+        const prev = bcParseKey(state.anchor) || bcParseKey(state.selected);
+        const next = bcParseKey(key);
+        state.selected = key;
+        state.anchor = key;
+        const monthChanged = state.mode === "month" && prev && next
+            && (prev.getMonth() !== next.getMonth() || prev.getFullYear() !== next.getFullYear());
+        if (monthChanged) bcRepaintCalendar(host, view);
+        else bcSyncCalendarSelection(host, view);
+    });
+
+    const years = [...new Set(dates.map((d) => d.getFullYear()))];
+    void Promise.all(years.map((year) => bcFetchHolidayYear(year, false))).then((changed) => {
+        if (!changed.some(Boolean)) return;
+        if (!host.isConnected) return;
+        bcPaintCalendar(host, view);
+    });
+    if (view._weatherReady) void bcRefreshCalendarWeather(view);
+}
+
+function bcRepaintCalendar(host, view) {
+    if (!host || !view) return;
+    const reduce = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    const token = (view._calPaintToken = (view._calPaintToken || 0) + 1);
+    if (reduce || !host.isConnected || !host.childElementCount) {
+        bcPaintCalendar(host, view);
+        return;
+    }
+    host.addClass("is-leaving");
+    window.setTimeout(() => {
+        if (view._calPaintToken !== token || !host.isConnected) return;
+        host.removeClass("is-leaving");
+        bcPaintCalendar(host, view);
+        host.addClass("is-entering");
+        window.requestAnimationFrame(() => {
+            window.requestAnimationFrame(() => {
+                if (!host.isConnected || view._calPaintToken !== token) return;
+                host.removeClass("is-entering");
+            });
+        });
+    }, 120);
+}
+
+function bcSyncCalendarSelection(host, view) {
+    if (!host) return;
+    const state = bcCalendarState(view);
+    const selected = bcParseKey(state.selected) || new Date();
+    const title = host.querySelector(".sb-cal-title");
+    if (title) title.textContent = `${selected.getMonth() + 1}月${selected.getDate()}日`;
+    const quarter = Math.floor(selected.getMonth() / 3) + 1;
+    const chipTexts = [
+        `${selected.getFullYear()}`,
+        `Q${quarter}`,
+        `${selected.getMonth() + 1}月`,
+        `第 ${bcIsoWeek(selected)} 周`,
+    ];
+    host.querySelectorAll(".sb-cal-chip").forEach((btn, idx) => {
+        if (chipTexts[idx]) btn.textContent = chipTexts[idx];
+    });
+    host.querySelectorAll(".sb-cal-day").forEach((cell) => {
+        const key = cell.getAttribute("data-date") || "";
+        cell.classList.toggle("is-selected", key === state.selected);
+        const sub = cell.querySelector(".sb-cal-sub")?.textContent || "";
+        cell.setAttribute("title", `${bcCalDayHint(key, state.selected)} · ${key} ${sub}`.trim());
+    });
+    bcApplyCalendarWeather(view, bcCalendarWeatherText(view));
+    if (view._weatherReady) void bcRefreshCalendarWeather(view);
+}
+
 class DashboardView extends ItemView {
     constructor(leaf, plugin) { 
         super(leaf); 
@@ -4800,7 +5475,7 @@ class DashboardView extends ItemView {
         const viewContent = this.containerEl.children[1];
         if (viewContent) {
             viewContent.addClass("bc-dashboard-view-content");
-            viewContent.style.overflowY = "auto";
+            viewContent.style.overflowY = "hidden";
             viewContent.style.overflowX = "hidden";
             viewContent.style.height = "100%";
             viewContent.style.webkitOverflowScrolling = "touch";
@@ -4991,7 +5666,7 @@ class DashboardView extends ItemView {
                 temp.addClass("bc-dashboard-view-content");
                 await this.renderDashboard(temp, dvAPI, { dataviewMissing });
                 if (container.innerHTML !== temp.innerHTML) {
-                    const scrollTop = container.scrollTop;
+                    const scrollTop = container.querySelector(".sb-dash-scroll")?.scrollTop || 0;
                     const active = document.activeElement;
                     const focusHint = (active instanceof HTMLElement && container.contains(active))
                         ? {
@@ -5002,7 +5677,8 @@ class DashboardView extends ItemView {
                         }
                         : null;
                     container.replaceChildren(...Array.from(temp.childNodes));
-                    container.scrollTop = scrollTop;
+                    const scrollPane = container.querySelector(".sb-dash-scroll");
+                    if (scrollPane) scrollPane.scrollTop = scrollTop;
                     if (focusHint) {
                         const candidates = Array.from(container.querySelectorAll(focusHint.tag.toLowerCase()));
                         const match = candidates.find((el) =>
@@ -5068,7 +5744,7 @@ class DashboardView extends ItemView {
             const types = settings.habitsConfig || [];
             const dates = []; for (let i = 4; i >= 0; i--) dates.push(moment().subtract(i, 'days'));
             const hHeader = host.createEl("div", { cls: "sb-habit-row sb-habit-dayhead", style: "margin-bottom: 2px;" });
-            hHeader.createEl("div", { cls: "sb-habit-label", text: "HABIT" });
+            hHeader.createEl("div", { cls: "sb-habit-label", text: "习惯" });
             const hGrid = hHeader.createEl("div", { cls: "sb-habit-grid" });
             dates.forEach(m => {
                 const isToday = m.isSame(moment(), "day");
@@ -5515,10 +6191,16 @@ Moments: ${fleetingNotes}`;
             try { new CaptureModal(app, this.plugin).open(); } catch (e) { bcNoticeError("打开捕捉失败", e); }
         };
         const mountTasksEmpty = (listEl) => {
-            fillBcEmptyState(listEl, {
-                message: "暂无未完成待办",
-                ctaLabel: "添加待办",
-                onCta: openAddTask,
+            listEl.empty();
+            const line = listEl.createEl("button", {
+                cls: "sb-task-empty-line",
+                text: "🎉待办已全部完成，点此添加待办。",
+                attr: { type: "button" },
+            });
+            line.addEventListener("click", (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                openAddTask();
             });
         };
         const mountTaskList = (listEl) => {
@@ -5753,7 +6435,7 @@ const runCommand = async (cmd) => {
         const container = rootEl.createEl("div", { cls: "sb-container lifeos-sidebar-inset" }); const weatherId = `w-${Math.random().toString(36).slice(2, 6)}`;
         if (typeof showLifeOsFirstRunCard === "function") {
             showLifeOsFirstRunCard(container, this.app, getLifeOsVaultKey(this.app, "bc-first-run"), {
-                title: "欢迎使用 BrainCore LifeOS 4.0",
+                title: `欢迎使用 BrainCore LifeOS ${PLUGIN_VERSION}`,
                 bullets: [
                     "点左侧 ☁️ 图标随时打开控制台",
                     "Moments 是新的碎片记录中心：内容按年存进「读&写/Moments/YYYY.md」，就是普通 Markdown，随时能自己翻",
@@ -5781,39 +6463,16 @@ const runCommand = async (cmd) => {
             trialBannerShown = true;
         }
 
-        const weatherTextOf = (value) => {
-            if (!value) return "";
-            const parsed = new DOMParser().parseFromString(String(value), "text/html");
-            return String(parsed.body?.textContent || "").replace(/\s+/g, " ").trim();
-        };
-        let initWeatherText = "🌤️ 天气加载中"; const cachedW = sessionStorage.getItem("sb-weather-cache-g");
-        if (cachedW) { 
-            try { 
-                const wData = JSON.parse(cachedW); 
-                const cachedText = weatherTextOf(wData?.text || wData?.html);
-                if (cachedText && !cachedText.includes("定位中") && !cachedText.includes("天气加载中") && !cachedText.includes("天气暂不可用") && Date.now() - (wData.ts || 0) < 3600000) {
-                    initWeatherText = cachedText;
-                } 
-            } catch(e){} 
-        }
+        const weatherTextOf = bcWeatherTextOf;
+        this._weatherElId = weatherId;
+        this._weatherReady = false;
 
         const blocks = {};
         blocks['greeting'] = document.createElement('div');
         {
             const header = blocks['greeting'].createDiv({ cls: "sb-header" });
-            header.createDiv({ cls: "sb-greet", text: greeting });
-            header.createDiv({ cls: "sb-date", text: `${moment().format('MM-DD')} ${dayOfWeek} · WK${moment(now).isoWeek()}` });
-            const weatherEl = header.createDiv({ cls: "sb-weather-box", text: initWeatherText, attr: { id: weatherId, "aria-live": "polite", "aria-atomic": "true", role: "status" } });
-            const openWeatherSettings = (e) => {
-                if (!weatherEl.hasClass("is-error")) return;
-                e.preventDefault();
-                e.stopPropagation();
-                this.plugin.openBrainCoreSettings({ tab: "paths" });
-            };
-            weatherEl.addEventListener("click", openWeatherSettings);
-            weatherEl.addEventListener("keydown", (e) => {
-                if (e.key === "Enter" || e.key === " ") openWeatherSettings(e);
-            });
+            const calHost = header.createDiv({ cls: "sb-cal" });
+            bcPaintCalendar(calHost, this);
         }
 
         blocks['progress'] = document.createElement('div');
@@ -5905,34 +6564,28 @@ const runCommand = async (cmd) => {
         blocks['stats'] = document.createElement('div');
         blocks['stats'].setAttribute('data-bc-block', 'stats');
         mountStats(blocks['stats']);
-        // 问候 + 进度 + 金句合成同一视觉块（点击切换金句，小时刷新种子不变）
-        const heroIds = new Set(['greeting', 'progress', 'quote']);
+        // 上半固定：天气日历、进度、快捷捕捉。金句拆到下方滚动区。
         const enabledMods = this.plugin.settings.modules.filter(m => m.enabled && blocks[m.id]);
-        const heroMods = enabledMods.filter(m => heroIds.has(m.id));
-        let heroEmitted = false;
-        const appendGap = () => container.createDiv({ cls: "sb-module-gap", attr: { "aria-hidden": "true" } });
-        enabledMods.forEach(m => {
-            if (heroIds.has(m.id)) {
-                if (heroEmitted) return;
-                heroEmitted = true;
-                const heroCanCycle = heroMods.some(hm => hm.id === 'quote');
-                const hero = container.createDiv({ cls: "sb-hero-block" });
-                heroMods.forEach(hm => {
-                    while (blocks[hm.id].firstChild) hero.appendChild(blocks[hm.id].firstChild);
-                });
-                appendGap();
-                return;
-            }
-            // 保留 data-bc-block 外壳，便于 stats/tasks/habits 局部刷新
+        const fixed = container.createDiv({ cls: "sb-dash-fixed" });
+        const scroll = container.createDiv({ cls: "sb-dash-scroll" });
+        const appendGap = (host) => host.createDiv({ cls: "sb-module-gap", attr: { "aria-hidden": "true" } });
+        const buttonsOn = enabledMods.some((m) => m.id === "buttons");
+        let passedButtons = !buttonsOn;
+        const mountModule = (host, m) => {
             if (m.id === "habits" || m.id === "tasks" || m.id === "stats") {
-                container.appendChild(blocks[m.id]);
-                appendGap();
-                return;
+                host.appendChild(blocks[m.id]);
+            } else {
+                while (blocks[m.id].firstChild) host.appendChild(blocks[m.id].firstChild);
             }
-            while (blocks[m.id].firstChild) container.appendChild(blocks[m.id].firstChild);
-            appendGap();
+            appendGap(host);
+        };
+        enabledMods.forEach((m) => {
+            const pin = buttonsOn ? !passedButtons : (m.id === "greeting" || m.id === "progress");
+            mountModule(pin ? fixed : scroll, m);
+            if (m.id === "buttons") passedButtons = true;
         });
-        if (container.lastChild && container.lastChild.classList.contains('sb-module-gap')) { container.removeChild(container.lastChild); }
+        if (fixed.lastChild && fixed.lastChild.classList.contains("sb-module-gap")) fixed.removeChild(fixed.lastChild);
+        if (scroll.lastChild && scroll.lastChild.classList.contains("sb-module-gap")) scroll.removeChild(scroll.lastChild);
 
         // 首屏教练条：试用条已占位时不再叠 DV/AM；否则只显示一条（优先 Dataview）
         const dvStatus = getDataviewRuntimeStatus(this.app);
@@ -6120,43 +6773,10 @@ const runCommand = async (cmd) => {
         
         if (settings.modules.find(m => m.id === 'greeting' && m.enabled)) {
             (async () => {
-                const WEATHER_TTL_MS = 3600000;
                 const GEO_TTL_MS = 4 * 3600000; // 网络定位每 4 小时最多请求一次
                 const GEO_CACHE_KEY = "sb-geo-cache-f";
-                const WEATHER_FAIL_TEXT = "🌤️ 天气暂不可用";
-                const WEATHER_PENDING_MARKERS = ["定位中", "天气加载中", "天气暂不可用"];
                 const defLat = parseFloat(settings.defaultLat) || 31.81;
                 const defLon = parseFloat(settings.defaultLon) || 119.97;
-
-                const isWeatherCacheHit = (text, ts) => {
-                    if (!text || !ts) return false;
-                    const s = String(text);
-                    if (WEATHER_PENDING_MARKERS.some(m => s.includes(m))) return false;
-                    return Date.now() - ts < WEATHER_TTL_MS;
-                };
-
-                const writeWeather = (value, persist = true) => {
-                    const text = weatherTextOf(value);
-                    const wEl = container.querySelector('#' + weatherId);
-                    if (wEl) {
-                        const failed = text.includes("天气暂不可用");
-                        const coordsReady = Number.isFinite(parseFloat(settings.defaultLat)) && Number.isFinite(parseFloat(settings.defaultLon));
-                        wEl.setText(failed && !coordsReady ? `${text} · 点此填城市坐标` : text);
-                        wEl.toggleClass("is-error", failed);
-                        wEl.setAttr("role", failed ? "button" : "status");
-                        if (failed) {
-                            wEl.setAttr("tabindex", "0");
-                            wEl.setAttr("aria-label", "天气加载失败，点击去设置城市坐标");
-                        } else {
-                            wEl.removeAttribute("tabindex");
-                            wEl.removeAttribute("aria-label");
-                        }
-                    }
-                    if (persist && !text.includes("天气暂不可用")) {
-                        sessionStorage.setItem("sb-weather-cache-g", JSON.stringify({ ts: Date.now(), text }));
-                        plugin.notifyDataChanged("weather");
-                    }
-                };
 
                 const readGeoCache = () => {
                     try {
@@ -6199,47 +6819,31 @@ const runCommand = async (cmd) => {
 
                 try {
                     // 1 小时内天气缓存有效则跳过，但仍检查是否需要后台刷新定位
-                    let weatherFresh = false;
-                    try {
-                        const cachedRaw = sessionStorage.getItem("sb-weather-cache-g");
-                        if (cachedRaw) {
-                            const cached = JSON.parse(cachedRaw);
-                            if (isWeatherCacheHit(weatherTextOf(cached?.text || cached?.html), cached?.ts)) {
-                                weatherFresh = true;
-                            }
+                    const weatherFresh = !!bcReadTodayWeatherCache();
+                    let coords = resolveCoordsNow();
+                    if (!weatherFresh && settings.weatherAutoLocate) {
+                        try {
+                            const located = await bcFetchGeoCoords();
+                            sessionStorage.setItem(GEO_CACHE_KEY, JSON.stringify({ ts: Date.now(), ok: true, lat: located.lat, lon: located.lon }));
+                            await persistGeoToSettings(located.lat, located.lon);
+                            coords = { lat: located.lat, lon: located.lon, source: "geo" };
+                        } catch (e) {
+                            console.warn("[BrainCore] 定位抓取失败，改用已填地标:", e);
                         }
-                    } catch (e) {}
-
-                    if (!weatherFresh) {
-                        let shown = false;
-                        if (settings.weatherAutoLocate) {
-                            try {
-                                const located = await bcFetchGeoCoords();
-                                sessionStorage.setItem(GEO_CACHE_KEY, JSON.stringify({ ts: Date.now(), ok: true, lat: located.lat, lon: located.lon }));
-                                await persistGeoToSettings(located.lat, located.lon);
-                                writeWeather(await bcFetchWeatherAt(located.lat, located.lon));
-                                shown = true;
-                            } catch (e) {
-                                console.warn("[BrainCore] 定位抓取失败，改用已填地标:", e);
-                            }
-                        }
-                        if (!shown) {
-                            const coords = resolveCoordsNow();
-                            writeWeather(await bcFetchWeatherAt(coords.lat, coords.lon));
-                        }
-                    } else {
+                    }
+                    this._weatherReady = true;
+                    await bcRefreshCalendarWeather(this, coords);
+                    if (weatherFresh) {
                         const geoUpdated = await refreshGeoInBackground();
                         if (geoUpdated?.ok) {
-                            try {
-                                writeWeather(await bcFetchWeatherAt(geoUpdated.lat, geoUpdated.lon));
-                            } catch (e) {
-                                console.warn("[BrainCore] 网络定位后天气刷新失败:", e);
-                            }
+                            bcClearWeatherCaches(false);
+                            await bcRefreshCalendarWeather(this, geoUpdated);
                         }
                     }
                 } catch (e) {
                     console.warn("[BrainCore] 天气加载失败:", e);
-                    writeWeather(WEATHER_FAIL_TEXT, false);
+                    this._weatherReady = true;
+                    bcApplyCalendarWeather(this, BC_WEATHER_FAIL_TEXT);
                 }
             })();
         }
@@ -6821,11 +7425,15 @@ class BrainCoreIOSQuickModal extends Modal {
         const displayRoots = allRoots.slice(0, 4);
 
         if (displayRoots.length === 0) {
-            const emptyHost = tasksCard.createDiv();
-            fillBcEmptyState(emptyHost, {
-                message: "暂无未完成待办",
-                ctaLabel: "添加待办",
-                onCta: () => this.quickTextArea?.focus(),
+            const line = tasksCard.createEl("button", {
+                cls: "sb-task-empty-line",
+                text: "🎉待办已全部完成，点此添加待办。",
+                attr: { type: "button" },
+            });
+            line.addEventListener("click", (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                this.quickTextArea?.focus();
             });
             return;
         }
@@ -7021,16 +7629,8 @@ class BrainCorePlugin extends Plugin {
             // 🟢 映射：直读侧边栏最新的天气缓存
             getWeather: () => {
                 try {
-                    const cached = sessionStorage.getItem("sb-weather-cache-g");
-                    if (cached) {
-                        const data = JSON.parse(cached);
-                        const raw = data?.text || data?.html;
-                        const parsed = new DOMParser().parseFromString(String(raw || ""), "text/html");
-                        const text = String(parsed.body?.textContent || "").replace(/\s+/g, " ").trim();
-                        if (text && !text.includes("定位中") && !text.includes("天气加载中") && !text.includes("天气暂不可用") && Date.now() - (data.ts || 0) < 3600000) {
-                            return text;
-                        }
-                    }
+                    const text = bcReadTodayWeatherCache();
+                    if (text) return text;
                 } catch(e) { console.warn("[BrainCore] 天气缓存读取失败:", e); }
                 return "🌤️ 天气加载中";
             },
@@ -8317,7 +8917,7 @@ return this.app.vault.getFiles().find(f =>
             this.settings.modules.forEach(m => {
                 if (m.id === "tasks" && (m.name === "本周待办列表" || m.name === "本周待办" || m.name === "待办列表")) m.name = "待办总览";
                 if (m.id === "progress" && m.name === "时间进度条") m.name = "时间进度";
-                if (m.id === "greeting") m.name = "问候+天气+进度+金句";
+                if (m.id === "greeting") m.name = "日历与天气";
                 if (m.id === "buttons" && (m.name === "快捷工具按钮" || m.name === "快速捕捉")) m.name = "快捷捕捉";
                 if (m.id === "quote" && (m.name === "每日金句" || m.name === "读书笔记")) m.name = "每日金句";
             });

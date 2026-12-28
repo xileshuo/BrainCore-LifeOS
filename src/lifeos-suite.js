@@ -41,17 +41,20 @@ function getEnabledLifeOsPlugins(app) {
       plugins[p.id] ||
       (p.id === "braincore-lifeos"
         ? plugins["braincore-lifeos-personal"] || plugins["braincore-dashboard"]
-        : null);
+        : null) ||
+      (p.id === "plain-ledger" ? plugins["plain-ledger-personal"] : null);
     return inst && inst._loaded !== false;
   });
 }
 
 function getLifeOsPeerNames(app, selfId) {
   const braincoreFamily = new Set(["braincore-lifeos", "braincore-lifeos-personal", "braincore-dashboard"]);
+  const plainLedgerFamily = new Set(["plain-ledger", "plain-ledger-personal"]);
   return getEnabledLifeOsPlugins(app)
     .filter((p) => {
       if (p.id === selfId) return false;
       if (braincoreFamily.has(selfId) && p.id === "braincore-lifeos") return false;
+      if (plainLedgerFamily.has(selfId) && p.id === "plain-ledger") return false;
       return true;
     })
     .map((p) => p.name);

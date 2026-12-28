@@ -9,5 +9,6 @@
             .bc-mobile-force-top .bc-material-catalog{margin-top:6px}
             .bc-mobile-force-top .bc-material-foot{margin-top:22px;gap:8px}
             .bc-mobile-force-top .bc-material-foot button{flex:1;min-height:40px}
-            .bc-mobile-force-top .bc-material-dialog .modal-close-button{top:8px;right:8px;width:44px;height:44px;transform:none;opacity:1;display:flex;align-items:center;justify-content:center;box-sizing:border-box}
+            .bc-mobile-force-top .bc-material-dialog .modal-close-button,
+            .bc-mobile-force-top .bc-material-dialog .modal-header-button{top:8px;right:8px;width:44px;height:44px;transform:none;opacity:1;display:flex;align-items:center;justify-content:center;box-sizing:border-box}
             @media (max-width:480px){.bc-material-dialog{width:96%;max-width:96%;margin:max(12px,env(safe-area-inset-top,0px)) auto 0;max-height:calc(100vh - 52px);max-height:calc(100dvh - 52px);overflow-y:auto}.bc-material-modal{padding:16px 16px 20px}.bc-material-name-input{font-size:16px;min-width:0}.bc-material-target{padding-left:0}.bc-material-foot button{min-height:40px}}
