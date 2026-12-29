@@ -266,3 +266,12 @@ test("style registry and view helpers exist", () => {
   assert.equal(fs.existsSync(path.join(root, "THIRD-PARTY-NOTICES.md")), true);
   assert.equal(fs.existsSync(path.join(root, ".github/workflows/verify.yml")), true);
 });
+
+test("ribbon action icons stay optional and user-selected", () => {
+  const source = read("main.source.js");
+  const guide = read("docs/usage-guide-body.md");
+  assert.match(source, /ribbonActions: \{ capture: false, files: false, moments: false, archive: false \}/);
+  assert.match(source, /syncActionRibbonIcons\(/);
+  assert.match(source, /左侧功能区/);
+  assert.match(guide, /设置 → 模块 → 左侧功能区/);
+});

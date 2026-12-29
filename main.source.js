@@ -1,6 +1,6 @@
 const { Plugin, ItemView, WorkspaceLeaf, Modal, Notice, Menu, debounce, PluginSettingTab, Setting, requestUrl, Platform, TFile, normalizePath, FuzzySuggestModal, setIcon } = require('obsidian');
 
-const PLUGIN_VERSION = "4.1.25";
+const PLUGIN_VERSION = "4.1.26";
 const PLUGIN_WEEKLY_PROFILE = "personal";
 const PLUGIN_TRIAL_HOURS = 0;
 /** 构建时注入 docs/templates/文件墙.md；勿手写简易 dv.table 占位 */
@@ -3019,8 +3019,26 @@ const DEFAULT_SETTINGS = {
     weatherAutoLocate: false,
     habitsConfig: [ { id: "fitness", n: "健身", i: "🏋️" }, { id: "reading", n: "阅读", i: "📖" }, { id: "nosmoking", n: "戒烟", i: "🚭" } ],
     colorTodo: "#FAF9DE", colorMeeting: "#E3EDCD", colorWeekly: "#DCE2F1", colorDaily: "#FDE6E0",
-    modules: [ { id: 'greeting', name: '日历与天气', enabled: true }, { id: 'progress', name: '时间进度', enabled: true }, { id: 'buttons', name: '快捷捕捉', enabled: true }, { id: 'tasks', name: '待办总览', enabled: true }, { id: 'habits', name: '习惯打卡', enabled: true }, { id: 'quote', name: '每日金句', enabled: true }, { id: 'stats', name: '数据统计', enabled: true } ]
+    modules: [ { id: 'greeting', name: '日历与天气', enabled: true }, { id: 'progress', name: '时间进度', enabled: true }, { id: 'buttons', name: '快捷捕捉', enabled: true }, { id: 'tasks', name: '待办总览', enabled: true }, { id: 'habits', name: '习惯打卡', enabled: true }, { id: 'quote', name: '每日金句', enabled: true }, { id: 'stats', name: '数据统计', enabled: true } ],
+    ribbonActions: { capture: false, files: false, moments: false, archive: false }
 };
+
+const RIBBON_ACTION_DEFS = [
+    { key: "capture", icon: "zap", title: "BrainCore 捕捉", name: "捕捉", desc: "打开捕捉面板" },
+    { key: "files", icon: "folder-open", title: "BrainCore 文件", name: "文件", desc: "打开文件墙" },
+    { key: "moments", icon: "sparkles", title: "BrainCore Moments", name: "Moments", desc: "打开 Moments" },
+    { key: "archive", icon: "archive", title: "BrainCore 归档", name: "归档", desc: "归档当前笔记里已完成的待办" },
+];
+
+function normalizeRibbonActions(raw) {
+    const src = raw && typeof raw === "object" ? raw : {};
+    return {
+        capture: !!src.capture,
+        files: !!src.files,
+        moments: !!src.moments,
+        archive: !!src.archive,
+    };
+}
 
 const ICONS = { zap:`<svg viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`, clock:`<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>`, mic:`<svg viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="22"></line></svg>`, moments:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/><path d="M4 17v2"/><path d="M5 18H3"/></svg>`, archive:`<svg viewBox="0 0 24 24"><polyline points="21 8 21 21 3 21 3 8"/><rect x="1" y="3" width="22" height="5"/><line x1="10" y1="12" x2="14" y2="12"/></svg>`, expand: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>`, upload: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>`, tag:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/></svg>`, uList:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="3" cy="6" r="1"/><circle cx="3" cy="12" r="1"/><circle cx="3" cy="18" r="1"/></svg>`, oList:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="10" y1="6" x2="21" y2="6"/><line x1="10" y1="12" x2="21" y2="12"/><line x1="10" y1="18" x2="21" y2="18"/><path d="M4 6h1v4"/><path d="M4 10h2"/><path d="M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"/></svg>`, time:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>`, flag:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" x2="4" y1="22" y2="15"/></svg>`, doc:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>`, temp:`<svg viewBox="0 0 24 24"><path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"></path></svg>`, wind:`<svg viewBox="0 0 24 24"><path d="M12.8 19.6A2 2 0 1 0 14 16H2"/><path d="M17.5 8a2.5 2.5 0 1 1 2 2H2"/><path d="M9.8 4.4A2 2 0 1 1 11 8H2"/></svg>` };
 
@@ -4545,6 +4563,22 @@ class BrainCoreSettingsTab extends PluginSettingTab {
                 el.style.opacity = '1'; draggedItem = null; 
                 await commitModuleOrder("模块顺序已更新");
             });
+        });
+
+        const ribbonCard = modulesGrid.createDiv();
+        ribbonCard.className = "bc-settings-block";
+        addBcBlockTitle(ribbonCard, "左侧功能区");
+        ribbonCard.createEl("p", { text: "侧边栏关掉后，仍可从左侧功能区一键打开。默认都不放上去，需要哪个再打开哪个。云朵图标继续用来打开控制台。", cls: "setting-item-description" });
+        this.plugin.settings.ribbonActions = normalizeRibbonActions(this.plugin.settings.ribbonActions);
+        RIBBON_ACTION_DEFS.forEach((item) => {
+            new Setting(ribbonCard)
+                .setName(item.name)
+                .setDesc(item.desc)
+                .addToggle((toggle) => toggle.setValue(!!this.plugin.settings.ribbonActions[item.key]).onChange(async (v) => {
+                    this.plugin.settings.ribbonActions[item.key] = !!v;
+                    await this.plugin.saveSettings();
+                    this.plugin.syncActionRibbonIcons();
+                }));
         });
 
         const habitsCard = habitsGrid.createDiv();
@@ -7534,6 +7568,29 @@ class BrainCoreIOSQuickModal extends Modal {
 
 
 class BrainCorePlugin extends Plugin {
+    runRibbonAction(key) {
+        if (!this.requireLicense()) return;
+        if (key === "capture") new CaptureModal(this.app, this).open();
+        else if (key === "files") void this.openFileWall();
+        else if (key === "moments") void this.activateMomentsView();
+        else if (key === "archive") this.archiveTasks();
+    }
+
+    syncActionRibbonIcons() {
+        this.settings.ribbonActions = normalizeRibbonActions(this.settings?.ribbonActions);
+        if (!this._actionRibbonEls) this._actionRibbonEls = {};
+        RIBBON_ACTION_DEFS.forEach((item) => {
+            const on = !!this.settings.ribbonActions[item.key];
+            const existing = this._actionRibbonEls[item.key];
+            if (on && !existing) {
+                this._actionRibbonEls[item.key] = this.addRibbonIcon(item.icon, item.title, () => this.runRibbonAction(item.key));
+            } else if (!on && existing) {
+                existing.remove();
+                delete this._actionRibbonEls[item.key];
+            }
+        });
+    }
+
     async onload() {
         // 1. 同步兜底设置，防崩溃
         this.settings = Object.assign({}, DEFAULT_SETTINGS);
@@ -7701,6 +7758,7 @@ class BrainCorePlugin extends Plugin {
         installWeeklyHeadingColorExtension(this);
         this.injectDashboardStyles();
         this.addRibbonIcon('cloud', '打开 BrainCore', () => { this.activateView(); });
+        this.syncActionRibbonIcons();
 
         // 加载完成后：刷新使用说明版本戳；升级则弹一次更新说明
         this.app.workspace.onLayoutReady(async () => {
@@ -8894,6 +8952,7 @@ return this.app.vault.getFiles().find(f =>
             this.settings.weatherAutoLocate = !!(loaded && Object.keys(loaded).length);
         } 
         if (!this.settings.modules || this.settings.modules.length === 0) this.settings.modules = DEFAULT_SETTINGS.modules.map(m => ({...m})); 
+        this.settings.ribbonActions = normalizeRibbonActions(this.settings.ribbonActions);
         if (!this.settings.weatherCoordsCustom) {
             const lat = parseFloat(this.settings.defaultLat);
             const lon = parseFloat(this.settings.defaultLon);
@@ -9328,6 +9387,10 @@ return this.app.vault.getFiles().find(f =>
     }
     
     onunload() { 
+        if (this._actionRibbonEls) {
+            Object.values(this._actionRibbonEls).forEach((el) => el?.remove?.());
+            this._actionRibbonEls = {};
+        }
         if (this._weeklyRolloverTimer) {
             window.clearTimeout(this._weeklyRolloverTimer);
             this._weeklyRolloverTimer = null;

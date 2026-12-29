@@ -4,7 +4,7 @@
 
 知识库侧边栏控制台（LifeOS）——捕捉、待办、周工作、习惯、统计与知识内化。
 
-当前公开版本：**4.1.25 · 48 小时试用**
+当前公开版本：**4.1.26 · 48 小时试用**
 
 ## 界面预览
 
@@ -120,13 +120,20 @@ https://github.com/xileshuo/BrainCore-LifeOS
 
 ## 更新日志
 
-### 4.1.25（当前）
+### 4.1.26（当前）
+
+- 左侧功能区：捕捉、文件、Moments、归档可以各自放到左侧。侧边栏关掉后也能一键打开。默认都不放，到设置 → 模块里自己选
+
+<details>
+<summary>4.1.25</summary>
 
 - 日历：日期下面是天气，再下面是年、季、月、周。点年打开年文件夹，点季或月打开对应月度文件夹，点周打开周文件
 - 日历：点某一天先选中并显示那天的天气。今天是当前气温、天气和风速，其他日期是当天预报或历史天气。再点一次已选中的日期，或点上方日期，打开这一天的每日追踪
 - 天气：超出可查范围时显示「暂无该日天气」
 - 日历：左右翻页、回到今天、展开或收回整月时轻轻淡一下再换内容
 - 习惯：表头改为「习惯」
+
+</details>
 
 <details>
 <summary>4.1.24</summary>
@@ -191,13 +198,6 @@ https://github.com/xileshuo/BrainCore-LifeOS
 <summary>4.1.17</summary>
 
 - 审核：天气仅 open-meteo；自动定位改系统定位，去掉 IP 库 / wttr Disclosure
-
-</details>
-
-<details>
-<summary>4.1.16</summary>
-
-- 审核：manifest.description 改以英文句号结尾（Scorecard 不认中文 。）
 
 </details>
 
