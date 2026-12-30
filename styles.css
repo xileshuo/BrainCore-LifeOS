@@ -2701,7 +2701,7 @@ body.is-mobile .bc-settings-intro {
 }
 
 /* BrainCore capture / Moments capsule modal — formerly runtime injectStyles */
-.bc-modal-container{border-radius:24px;background:var(--background-primary);width:864px;border:1px solid var(--background-modifier-border);padding:0;max-width:92vw;overflow:hidden}.bc-modal-container .modal-content{padding:0;margin:0;overflow:visible;display:flex;flex-direction:column}.bc-nav-row{padding:18px 24px 0;display:flex;align-items:center;gap:8px;overflow:hidden}.bc-nav-label{font-size:11px;color:var(--text-muted);flex-shrink:0}.bc-nav-links-wrapper{display:flex;gap:6px;overflow:hidden;flex:1}.bc-nav-link{font-size:11px;color:var(--text-accent);background:transparent;padding:4px 10px;border-radius:6px;border:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:120px;text-decoration:none}.bc-input-container{position:relative;padding:18px;background:var(--background-primary);border-radius:18px;margin:12px 24px 20px;border:1.5px solid var(--background-modifier-border);min-height:260px;box-shadow:none;overflow:hidden}.bc-textarea{width:100%;border:none !important;background:transparent !important;resize:none;font-size:17px;padding-bottom:55px;outline:0 !important;line-height:1.6;color:var(--text-normal);box-shadow:none !important;scrollbar-width:none;min-height:220px;height:220px;box-sizing:border-box}.bc-textarea::-webkit-scrollbar{display:none;width:0;height:0}.bc-source-indicator{position:absolute;bottom:12px;left:18px;display:flex;align-items:center;gap:6px;background:var(--background-secondary);padding:4px 12px;border-radius:20px;cursor:pointer;border:1px solid var(--background-modifier-border);z-index:11;max-width:min(240px,calc(100% - 140px));overflow:hidden;min-width:0}.bc-source-dot{width:10px;height:10px;border-radius:50%;border:1.5px solid var(--text-muted);flex-shrink:0}.bc-source-dot.active{background:#4caf50;border-color:#4caf50}.bc-source-text{font-size:11px;color:var(--text-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1}.bc-editor-toolbar{position:absolute;bottom:12px;right:18px;display:flex;gap:6px;z-index:10}.bc-tool-btn{background:transparent !important;border:none !important;box-shadow:none !important;color:var(--text-muted);cursor:pointer;padding:6px;display:flex;border-radius:8px;height:auto;width:auto}.bc-tool-btn svg{width:20px;height:20px}.bc-button-row{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;padding:0 20px 8px}.bc-capture-hint{line-height:1.3;padding:0 24px}.bc-row-item{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;background:transparent !important;border-radius:10px;padding:4px 0 !important;cursor:pointer;border:1px solid transparent !important;transition:opacity var(--lifeos-motion-fast,120ms) var(--lifeos-ease,ease),background var(--lifeos-motion-fast,120ms) var(--lifeos-ease,ease);min-width:0;width:100%;height:auto;margin:0 !important;font:inherit;color:inherit;text-align:center;box-shadow:none !important;-webkit-appearance:none;appearance:none}.bc-row-item:hover{background:transparent !important;border-color:transparent !important;opacity:.82}.bc-row-item.is-active{background:var(--lifeos-accent-soft,rgba(180,130,70,.12)) !important;border-color:var(--lifeos-accent-border,rgba(180,130,70,.28)) !important;opacity:1}.bc-row-item:focus-visible{outline:2px solid var(--lifeos-accent,#b48246);outline-offset:1px}.bc-row-icon{font-size:18px;line-height:1}.bc-row-item span{font-size:12px;margin-top:2px;font-weight:600;color:var(--text-normal);line-height:1.15}.bc-hidden-picker{position:absolute;opacity:0;width:0;height:0;pointer-events:none}.bc-desktop-only{display:flex}
+.bc-modal-container{position:relative;border-radius:24px;background:var(--background-primary);width:864px;border:1px solid var(--background-modifier-border);padding:0;max-width:92vw;overflow:hidden}.bc-modal-container .modal-content{padding:0;margin:0;overflow:visible;display:flex;flex-direction:column}.bc-nav-row{padding:18px 24px 0;display:flex;align-items:center;gap:8px;overflow:hidden}.bc-nav-label{font-size:11px;color:var(--text-muted);flex-shrink:0}.bc-nav-links-wrapper{display:flex;gap:6px;overflow:hidden;flex:1}.bc-nav-link{font-size:11px;color:var(--text-accent);background:transparent;padding:4px 10px;border-radius:6px;border:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:120px;text-decoration:none}.bc-input-container{position:relative;padding:18px;background:var(--background-primary);border-radius:18px;margin:12px 24px 20px;border:1.5px solid var(--background-modifier-border);min-height:260px;box-shadow:none;overflow:hidden}.bc-textarea{width:100%;border:none !important;background:transparent !important;resize:none;font-size:17px;padding-bottom:55px;outline:0 !important;line-height:1.6;color:var(--text-normal);box-shadow:none !important;scrollbar-width:none;min-height:220px;height:220px;box-sizing:border-box}.bc-textarea::-webkit-scrollbar{display:none;width:0;height:0}.bc-source-indicator{position:absolute;bottom:12px;left:18px;display:flex;align-items:center;gap:6px;background:var(--background-secondary);padding:4px 12px;border-radius:20px;cursor:pointer;border:1px solid var(--background-modifier-border);z-index:11;max-width:min(240px,calc(100% - 140px));overflow:hidden;min-width:0}.bc-source-dot{width:10px;height:10px;border-radius:50%;border:1.5px solid var(--text-muted);flex-shrink:0}.bc-source-dot.active{background:#4caf50;border-color:#4caf50}.bc-source-text{font-size:11px;color:var(--text-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1}.bc-editor-toolbar{position:absolute;bottom:12px;right:18px;display:flex;gap:6px;z-index:10}.bc-tool-btn{background:transparent !important;border:none !important;box-shadow:none !important;color:var(--text-muted);cursor:pointer;padding:6px;display:flex;border-radius:8px;height:auto;width:auto}.bc-tool-btn svg{width:20px;height:20px}.bc-button-row{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;padding:0 20px 8px}.bc-capture-hint{line-height:1.3;padding:0 24px}.bc-row-item{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;background:transparent !important;border-radius:10px;padding:4px 0 !important;cursor:pointer;border:1px solid transparent !important;transition:opacity var(--lifeos-motion-fast,120ms) var(--lifeos-ease,ease),background var(--lifeos-motion-fast,120ms) var(--lifeos-ease,ease);min-width:0;width:100%;height:auto;margin:0 !important;font:inherit;color:inherit;text-align:center;box-shadow:none !important;-webkit-appearance:none;appearance:none}.bc-row-item:hover{background:transparent !important;border-color:transparent !important;opacity:.82}.bc-row-item.is-active{background:var(--lifeos-accent-soft,rgba(180,130,70,.12)) !important;border-color:var(--lifeos-accent-border,rgba(180,130,70,.28)) !important;opacity:1}.bc-row-item:focus-visible{outline:2px solid var(--lifeos-accent,#b48246);outline-offset:1px}.bc-row-icon{font-size:18px;line-height:1}.bc-row-item span{font-size:12px;margin-top:2px;font-weight:600;color:var(--text-normal);line-height:1.15}.bc-hidden-picker{position:absolute;opacity:0;width:0;height:0;pointer-events:none}.bc-desktop-only{display:flex}
         @media (min-width:481px){
 .bc-modal-container{width:min(864px,92vw)}
 .bc-nav-row{padding:22px 29px 0;gap:10px}
@@ -2726,7 +2726,7 @@ body.is-mobile .bc-settings-intro {
             .bc-modal-container .modal-close-button,
             .bc-modal-container .modal-header-button,.bc-capsule-modal .modal-close-button,.bc-capsule-modal .modal-header-button,.bc-material-dialog .modal-close-button,.bc-material-dialog .modal-header-button{top:6px;right:6px;width:32px;height:32px;transform:none;opacity:.55;display:flex;align-items:center;justify-content:center;box-sizing:border-box;background:transparent;box-shadow:none;border:0}
             .bc-modal-container,.bc-capsule-modal{width:96%;max-width:96%;height:fit-content;min-height:0;flex:0 0 auto;margin:48px auto 8px;box-sizing:border-box;max-height:calc(100vh - 56px - var(--bc-kb-inset,0px));max-height:calc(100dvh - 56px - var(--bc-kb-inset,0px));padding-bottom:8px;overflow-y:auto;-webkit-overflow-scrolling:touch}
-            .bc-nav-row{padding:0 12px 0 12px;min-height:24px;margin-top:2px;padding-right:44px}
+            .bc-nav-row{padding:8px 44px 0 12px;min-height:36px;margin-top:0;align-items:center}
             .bc-nav-label{font-size:12px}
             .bc-nav-link{font-size:12px;padding:2px 6px}
             .bc-input-container{margin:2px 8px 6px !important;padding:0 !important;border:none !important;position:relative !important;display:block !important;min-height:228px !important;background:transparent !important}
@@ -2779,6 +2779,38 @@ body.is-mobile .bc-settings-intro {
         .bc-mobile-force-top .bc-kb-open .bc-textarea,.bc-mobile-force-top .bc-modal-container.bc-kb-open .bc-textarea{min-height:228px;height:228px}
         .bc-mobile-force-top .bc-kb-open .bc-capsule-input-box,.bc-mobile-force-top .bc-capsule-modal.bc-kb-open .bc-capsule-input-box{min-height:300px}
         .bc-mobile-force-top .bc-kb-open .bc-capsule-textarea,.bc-mobile-force-top .bc-capsule-modal.bc-kb-open .bc-capsule-textarea{min-height:300px;height:300px}
+
+.bc-modal-container .bc-nav-row{padding-right:48px}
+.bc-capture-modal-host .modal-close-button,
+.bc-capture-modal-host .modal-header-button,
+.bc-capture-modal-host .bc-native-close-hidden,
+.bc-modal-container > .modal-close-button,
+.bc-modal-container > .modal-header-button,
+.bc-modal-container .bc-native-close-hidden {
+  display: none !important;
+}
+.bc-modal-container > .bc-capture-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.bc-modal-container > .bc-capture-close svg {
+  width: 18px;
+  height: 18px;
+}
 
 .bc-capture-send{
   display:block;
@@ -3273,6 +3305,31 @@ body.is-mobile .view-header .view-header-left .view-action::after {
   padding: 10px 16px;
   flex-wrap: nowrap;
 }
+.braincore-weekly .bc-weekly-nav-container a.internal-link,
+.braincore-weekly .bc-weekly-nav-container strong,
+.braincore-weekly .bc-weekly-nav-container span {
+  white-space: nowrap;
+  display: inline-block;
+}
+.braincore-weekly .bc-weekly-nav-container a.internal-link {
+  text-decoration: none;
+  color: var(--text-muted);
+  font-size: 15px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.braincore-weekly .bc-weekly-nav-container strong {
+  color: #d65d4e;
+  font-weight: bold;
+  font-size: 16px;
+  letter-spacing: 2px;
+}
+.braincore-weekly .bc-weekly-nav-container span {
+  color: var(--text-muted);
+  opacity: 0.55;
+  font-weight: bold;
+  font-size: 14px;
+}
 @media (max-width: 700px) {
   .braincore-weekly .bc-weekly-nav-container {
     flex-wrap: wrap;
@@ -3345,9 +3402,109 @@ body.is-mobile .view-header .view-header-left .view-action::after {
                 max-height: 88vh;
                 border-radius: 24px;
             }
+/* 系统关闭键在手机上会被原生界面挪走。快速面板改用自己的关闭键，贴在卡片右上角。 */
+.bc-ios-quick-modal {
+  position: relative;
+}
+.bc-ios-quick-modal .bcq-native-close-hidden,
+.bc-ios-quick-modal-host .bcq-native-close-hidden,
+.bc-ios-quick-modal > .modal-close-button,
+.bc-ios-quick-modal > .modal-header-button {
+  display: none !important;
+}
+.modal-container.bc-ios-quick-modal-host {
+  align-items: flex-start;
+  justify-content: center;
+  padding: max(10px, env(safe-area-inset-top, 0px)) 8px max(10px, env(safe-area-inset-bottom, 0px));
+  box-sizing: border-box;
+}
+body.is-mobile .modal-container.bc-ios-quick-modal-host,
+body.is-phone .modal-container.bc-ios-quick-modal-host {
+  padding-top: max(48px, calc(env(safe-area-inset-top, 0px) + 4px));
+  padding-bottom: max(6px, env(safe-area-inset-bottom, 0px));
+}
+body.is-mobile .bc-ios-quick-modal,
+body.is-phone .bc-ios-quick-modal {
+  margin-top: 0 !important;
+  padding: 4px 8px 6px !important;
+  max-height: calc(100dvh - max(48px, env(safe-area-inset-top, 0px)) - env(safe-area-inset-bottom, 0px) - 10px);
+}
+.bc-ios-quick-modal .modal-header {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  min-height: 32px;
+  padding: 4px 36px 2px 12px;
+  box-sizing: border-box;
+}
+.bc-ios-quick-modal .modal-title {
+  padding: 0;
+  min-height: 0;
+  margin: 0 auto;
+  box-sizing: border-box;
+  text-align: center;
+}
+body.is-mobile .bc-ios-quick-modal .modal-header,
+body.is-phone .bc-ios-quick-modal .modal-header {
+  align-items: center !important;
+  height: 32px !important;
+  min-height: 32px !important;
+  margin: 0 !important;
+  padding: 0 36px 0 12px !important;
+}
+body.is-mobile .bc-ios-quick-modal .modal-title,
+body.is-phone .bc-ios-quick-modal .modal-title {
+  max-width: 100% !important;
+  padding: 0 !important;
+}
+.bc-ios-quick-modal .bcq-close {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  transform: translateY(-50%);
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.bc-ios-quick-modal .bcq-close svg {
+  width: 18px;
+  height: 18px;
+}
+.bc-ios-quick-modal .bcq-capture-shell .bc-nav-row {
+  padding-right: 40px;
+}
             .bc-ios-quick-modal .modal-content {
                 padding: 0;
                 overflow-y: auto;
+                -webkit-overflow-scrolling: touch;
+                scrollbar-width: none;
+                -ms-overflow-style: none;
+            }
+            .bc-ios-quick-modal .modal-content::-webkit-scrollbar,
+            .bc-ios-quick-modal::-webkit-scrollbar,
+            .bcq-capture-shell .bc-textarea::-webkit-scrollbar,
+            .bcq-capture-shell .bc-nav-links-wrapper::-webkit-scrollbar {
+                display: none;
+                width: 0;
+                height: 0;
+            }
+            .bc-ios-quick-modal,
+            .bcq-capture-shell .bc-textarea,
+            .bcq-capture-shell .bc-nav-links-wrapper {
+                scrollbar-width: none;
+                -ms-overflow-style: none;
             }
             .bcq-wrap {
                 display: flex;
@@ -3387,6 +3544,14 @@ body.is-mobile .view-header .view-header-left .view-action::after {
                 height: 196px;
                 padding: 18px 18px 64px 18px;
                 box-sizing: border-box;
+                overflow-y: auto;
+            }
+            .bcq-capture-shell .bc-input-container.bcq-input-expanded {
+                min-height: 42vh;
+            }
+            .bcq-capture-shell .bc-textarea.bcq-input-expanded {
+                min-height: 42vh;
+                height: 42vh;
             }
             .bcq-capture-shell .bc-source-indicator {
                 display: none;
@@ -3535,7 +3700,7 @@ body.is-mobile .view-header .view-header-left .view-action::after {
             .bcq-habit-table {
                 display: flex;
                 flex-direction: column;
-                gap: 4px;
+                gap: 10px;
             }
             .bcq-habit-row {
                 display: grid;
@@ -3601,42 +3766,61 @@ body.is-mobile .view-header .view-header-left .view-action::after {
             }
 
             @media (max-width: 520px) {
-                .bc-ios-quick-modal .modal {
-                    width: 94vw;
+                .bc-ios-quick-modal .modal,
+                .bc-ios-quick-modal {
+                    width: 100%;
+                    max-width: 100%;
+                    max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 20px);
                 }
                 .bcq-wrap {
-                    padding: 0 6px 8px;
-                    gap: 8px;
+                    padding: 0 6px 6px;
+                    gap: 6px;
                 }
                 .bcq-capture-shell .bc-nav-row {
-                    padding: 8px 10px 0;
+                    padding: 8px 40px 0 10px;
                 }
                 .bcq-capture-shell .bc-nav-label,
                 .bcq-capture-shell .bc-nav-link {
                     font-size: 11px;
                 }
-                .bcq-capture-shell .bc-input-container {
-                    margin: 6px 8px 6px;
-                    min-height: 182px;
-                    padding: 0;
-                    position: relative;
+                .bc-ios-quick-modal .bcq-capture-shell .bc-input-container {
+                    margin: 4px 8px 4px !important;
+                    min-height: 140px !important;
+                    height: 140px !important;
+                    padding: 0 !important;
+                    position: relative !important;
+                    border: none !important;
+                    background: transparent !important;
                 }
-                .bcq-capture-shell .bc-textarea {
-                    min-height: 176px;
-                    height: 176px;
+                .bc-ios-quick-modal .bcq-capture-shell .bc-textarea {
+                    min-height: 140px !important;
+                    height: 140px !important;
                     font-size: 16px;
-                    padding: 16px 16px 60px 16px;
+                    padding: 10px 12px 38px 12px !important;
                 }
-                .bcq-capture-shell .bc-editor-toolbar {
-                    left: 12px;
-                    right: 12px;
-                    bottom: 12px;
-                    gap: 8px;
-                    justify-content: center;
+                .bc-ios-quick-modal .bcq-capture-shell .bc-input-container.bcq-input-expanded {
+                    min-height: 42vh !important;
+                    height: 42vh !important;
+                }
+                .bc-ios-quick-modal .bcq-capture-shell .bc-textarea.bcq-input-expanded {
+                    min-height: 42vh !important;
+                    height: 42vh !important;
+                }
+                .bc-ios-quick-modal .bcq-capture-shell .bc-editor-toolbar {
+                    left: auto !important;
+                    right: 8px !important;
+                    bottom: 6px !important;
+                    width: auto !important;
+                    gap: 2.88px !important;
+                    justify-content: flex-end !important;
+                    overflow: hidden !important;
+                }
+                .bc-ios-quick-modal .bcq-capture-shell .bc-tool-btn {
+                    padding: 4.32px !important;
                 }
                 .bcq-capture-shell .bc-tool-btn svg {
-                    width: 17px;
-                    height: 17px;
+                    width: 16px;
+                    height: 16px;
                 }
                 .bcq-capture-shell .bc-button-row {
                     padding: 2px 8px 8px;
@@ -3675,24 +3859,72 @@ body.is-mobile .view-header .view-header-left .view-action::after {
                 .bcq-task-text {
                     font-size: 12px;
                 }
+                .bcq-habit-table {
+                    gap: 8px;
+                }
                 .bcq-habit-row {
-                    grid-template-columns: 56px minmax(148px, 1fr) 34px;
-                    gap: 6px;
+                    grid-template-columns: 56px minmax(0, 1fr) 38px;
+                    gap: 8px;
+                    min-height: 32px;
                 }
                 .bcq-habit-grid {
-                    grid-template-columns: repeat(5, 24px);
-                    gap: 7px;
-                    justify-content: center;
+                    display: flex;
+                    justify-content: space-between;
+                    align-items: center;
+                    gap: 8px;
+                    width: 100%;
                 }
                 .bcq-habit-box {
-                    width: 24px;
-                    height: 24px;
-                    border-radius: 7px;
+                    width: 28px;
+                    height: 28px;
+                    flex: 0 0 28px;
+                    border-radius: 8px;
+                }
+                .bcq-habit-day {
+                    flex: 0 0 28px;
+                    width: 28px;
                 }
                 .bcq-habit-label, .bcq-habit-streak, .bcq-habit-day {
                     font-size: 12px;
                 }
             }
+
+body.is-mobile .bc-ios-quick-modal .bcq-capture-shell .bc-textarea,
+body.is-phone .bc-ios-quick-modal .bcq-capture-shell .bc-textarea {
+  min-height: 140px !important;
+  height: 140px !important;
+  padding: 10px 12px 38px 12px !important;
+}
+body.is-mobile .bc-ios-quick-modal .bcq-capture-shell .bc-input-container,
+body.is-phone .bc-ios-quick-modal .bcq-capture-shell .bc-input-container {
+  min-height: 140px !important;
+  height: 140px !important;
+  margin: 4px 8px 4px !important;
+  position: relative !important;
+}
+body.is-mobile .bc-ios-quick-modal .bcq-capture-shell .bc-editor-toolbar,
+body.is-phone .bc-ios-quick-modal .bcq-capture-shell .bc-editor-toolbar {
+  left: auto !important;
+  right: 8px !important;
+  bottom: 6px !important;
+  width: auto !important;
+  justify-content: flex-end !important;
+  gap: 2.88px !important;
+}
+body.is-mobile .bc-ios-quick-modal .bcq-capture-shell .bc-tool-btn,
+body.is-phone .bc-ios-quick-modal .bcq-capture-shell .bc-tool-btn {
+  padding: 4.32px !important;
+}
+body.is-mobile .bc-ios-quick-modal .bcq-capture-shell .bc-textarea.bcq-input-expanded,
+body.is-phone .bc-ios-quick-modal .bcq-capture-shell .bc-textarea.bcq-input-expanded {
+  min-height: 42vh !important;
+  height: 42vh !important;
+}
+body.is-mobile .bc-ios-quick-modal .bcq-capture-shell .bc-input-container.bcq-input-expanded,
+body.is-phone .bc-ios-quick-modal .bcq-capture-shell .bc-input-container.bcq-input-expanded {
+  min-height: 42vh !important;
+  height: 42vh !important;
+}
 
 .bc-ios-quick-modal .sb-task-empty-line {
     margin-top: 4px;
@@ -7899,20 +8131,16 @@ body.is-mobile .view-header .view-header-left .view-action::after {
   display: flex;
   position: fixed;
   right: max(20px, calc(env(safe-area-inset-right, 0px) + 12px));
-  /* v2.3.0: bottom 从 20px → 72px。
-       原 20px 时 FAB 被 Obsidian 移动端底部原生工具栏（mobile navbar，
-       高约 48px）遮住大半。抬高到 72px 让 FAB 完整浮在工具栏上方。
-       env(safe-area-inset-bottom) 继续叠加，自动避开 iOS home indicator。 */
-    bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+  /* 原生底栏的加号在右下角。Moments 添加钮抬到它上方，并改成描边，避免两个实心加号叠在一起。 */
+    bottom: calc(132px + env(safe-area-inset-bottom, 0px));
   width: 52px;
   height: 52px;
   align-items: center;
   justify-content: center;
-  /* 跟主题色走 —— 用户要求的"➕ 颜色跟界面一致" */
-    background: var(--interactive-accent);
-  color: var(--text-on-accent);
-  border: none;
-  border-radius: 50%;
+    background: var(--background-primary);
+  color: var(--interactive-accent);
+  border: 1.5px solid color-mix(in srgb, var(--interactive-accent) 62%, var(--background-modifier-border));
+  border-radius: 16px;
   /* 浮起阴影 + 微弱主题色光晕，让 FAB 视觉"漂浮在内容上方"
        两层阴影：第一层柔和大范围底影，第二层高对比微小贴边阴影增加立体感 */
     box-shadow:
@@ -8062,7 +8290,7 @@ body.is-mobile .view-header .view-header-left .view-action::after {
 }
 
   .memoria-root.memoria-input-fab-mode .memoria-list {
-  padding-bottom: calc(140px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(200px + env(safe-area-inset-bottom, 0px));
 }
 
   .memoria-card-body pre .copy-code-button,
@@ -8072,7 +8300,7 @@ body.is-mobile .view-header .view-header-left .view-action::after {
 }
 
   .memoria-undo-toast {
-  bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(132px + env(safe-area-inset-bottom, 0px));
 }
 
   .memoria-root button.memoria-submit-btn {

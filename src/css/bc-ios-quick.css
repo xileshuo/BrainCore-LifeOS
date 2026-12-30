@@ -5,9 +5,109 @@
                 max-height: 88vh;
                 border-radius: 24px;
             }
+/* 系统关闭键在手机上会被原生界面挪走。快速面板改用自己的关闭键，贴在卡片右上角。 */
+.bc-ios-quick-modal {
+  position: relative;
+}
+.bc-ios-quick-modal .bcq-native-close-hidden,
+.bc-ios-quick-modal-host .bcq-native-close-hidden,
+.bc-ios-quick-modal > .modal-close-button,
+.bc-ios-quick-modal > .modal-header-button {
+  display: none !important;
+}
+.modal-container.bc-ios-quick-modal-host {
+  align-items: flex-start;
+  justify-content: center;
+  padding: max(10px, env(safe-area-inset-top, 0px)) 8px max(10px, env(safe-area-inset-bottom, 0px));
+  box-sizing: border-box;
+}
+body.is-mobile .modal-container.bc-ios-quick-modal-host,
+body.is-phone .modal-container.bc-ios-quick-modal-host {
+  padding-top: max(48px, calc(env(safe-area-inset-top, 0px) + 4px));
+  padding-bottom: max(6px, env(safe-area-inset-bottom, 0px));
+}
+body.is-mobile .bc-ios-quick-modal,
+body.is-phone .bc-ios-quick-modal {
+  margin-top: 0 !important;
+  padding: 4px 8px 6px !important;
+  max-height: calc(100dvh - max(48px, env(safe-area-inset-top, 0px)) - env(safe-area-inset-bottom, 0px) - 10px);
+}
+.bc-ios-quick-modal .modal-header {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  min-height: 32px;
+  padding: 4px 36px 2px 12px;
+  box-sizing: border-box;
+}
+.bc-ios-quick-modal .modal-title {
+  padding: 0;
+  min-height: 0;
+  margin: 0 auto;
+  box-sizing: border-box;
+  text-align: center;
+}
+body.is-mobile .bc-ios-quick-modal .modal-header,
+body.is-phone .bc-ios-quick-modal .modal-header {
+  align-items: center !important;
+  height: 32px !important;
+  min-height: 32px !important;
+  margin: 0 !important;
+  padding: 0 36px 0 12px !important;
+}
+body.is-mobile .bc-ios-quick-modal .modal-title,
+body.is-phone .bc-ios-quick-modal .modal-title {
+  max-width: 100% !important;
+  padding: 0 !important;
+}
+.bc-ios-quick-modal .bcq-close {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  transform: translateY(-50%);
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.bc-ios-quick-modal .bcq-close svg {
+  width: 18px;
+  height: 18px;
+}
+.bc-ios-quick-modal .bcq-capture-shell .bc-nav-row {
+  padding-right: 40px;
+}
             .bc-ios-quick-modal .modal-content {
                 padding: 0;
                 overflow-y: auto;
+                -webkit-overflow-scrolling: touch;
+                scrollbar-width: none;
+                -ms-overflow-style: none;
+            }
+            .bc-ios-quick-modal .modal-content::-webkit-scrollbar,
+            .bc-ios-quick-modal::-webkit-scrollbar,
+            .bcq-capture-shell .bc-textarea::-webkit-scrollbar,
+            .bcq-capture-shell .bc-nav-links-wrapper::-webkit-scrollbar {
+                display: none;
+                width: 0;
+                height: 0;
+            }
+            .bc-ios-quick-modal,
+            .bcq-capture-shell .bc-textarea,
+            .bcq-capture-shell .bc-nav-links-wrapper {
+                scrollbar-width: none;
+                -ms-overflow-style: none;
             }
             .bcq-wrap {
                 display: flex;
@@ -47,6 +147,14 @@
                 height: 196px;
                 padding: 18px 18px 64px 18px;
                 box-sizing: border-box;
+                overflow-y: auto;
+            }
+            .bcq-capture-shell .bc-input-container.bcq-input-expanded {
+                min-height: 42vh;
+            }
+            .bcq-capture-shell .bc-textarea.bcq-input-expanded {
+                min-height: 42vh;
+                height: 42vh;
             }
             .bcq-capture-shell .bc-source-indicator {
                 display: none;
@@ -195,7 +303,7 @@
             .bcq-habit-table {
                 display: flex;
                 flex-direction: column;
-                gap: 4px;
+                gap: 10px;
             }
             .bcq-habit-row {
                 display: grid;
@@ -261,42 +369,61 @@
             }
 
             @media (max-width: 520px) {
-                .bc-ios-quick-modal .modal {
-                    width: 94vw;
+                .bc-ios-quick-modal .modal,
+                .bc-ios-quick-modal {
+                    width: 100%;
+                    max-width: 100%;
+                    max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 20px);
                 }
                 .bcq-wrap {
-                    padding: 0 6px 8px;
-                    gap: 8px;
+                    padding: 0 6px 6px;
+                    gap: 6px;
                 }
                 .bcq-capture-shell .bc-nav-row {
-                    padding: 8px 10px 0;
+                    padding: 8px 40px 0 10px;
                 }
                 .bcq-capture-shell .bc-nav-label,
                 .bcq-capture-shell .bc-nav-link {
                     font-size: 11px;
                 }
-                .bcq-capture-shell .bc-input-container {
-                    margin: 6px 8px 6px;
-                    min-height: 182px;
-                    padding: 0;
-                    position: relative;
+                .bc-ios-quick-modal .bcq-capture-shell .bc-input-container {
+                    margin: 4px 8px 4px !important;
+                    min-height: 140px !important;
+                    height: 140px !important;
+                    padding: 0 !important;
+                    position: relative !important;
+                    border: none !important;
+                    background: transparent !important;
                 }
-                .bcq-capture-shell .bc-textarea {
-                    min-height: 176px;
-                    height: 176px;
+                .bc-ios-quick-modal .bcq-capture-shell .bc-textarea {
+                    min-height: 140px !important;
+                    height: 140px !important;
                     font-size: 16px;
-                    padding: 16px 16px 60px 16px;
+                    padding: 10px 12px 38px 12px !important;
                 }
-                .bcq-capture-shell .bc-editor-toolbar {
-                    left: 12px;
-                    right: 12px;
-                    bottom: 12px;
-                    gap: 8px;
-                    justify-content: center;
+                .bc-ios-quick-modal .bcq-capture-shell .bc-input-container.bcq-input-expanded {
+                    min-height: 42vh !important;
+                    height: 42vh !important;
+                }
+                .bc-ios-quick-modal .bcq-capture-shell .bc-textarea.bcq-input-expanded {
+                    min-height: 42vh !important;
+                    height: 42vh !important;
+                }
+                .bc-ios-quick-modal .bcq-capture-shell .bc-editor-toolbar {
+                    left: auto !important;
+                    right: 8px !important;
+                    bottom: 6px !important;
+                    width: auto !important;
+                    gap: 2.88px !important;
+                    justify-content: flex-end !important;
+                    overflow: hidden !important;
+                }
+                .bc-ios-quick-modal .bcq-capture-shell .bc-tool-btn {
+                    padding: 4.32px !important;
                 }
                 .bcq-capture-shell .bc-tool-btn svg {
-                    width: 17px;
-                    height: 17px;
+                    width: 16px;
+                    height: 16px;
                 }
                 .bcq-capture-shell .bc-button-row {
                     padding: 2px 8px 8px;
@@ -335,24 +462,72 @@
                 .bcq-task-text {
                     font-size: 12px;
                 }
+                .bcq-habit-table {
+                    gap: 8px;
+                }
                 .bcq-habit-row {
-                    grid-template-columns: 56px minmax(148px, 1fr) 34px;
-                    gap: 6px;
+                    grid-template-columns: 56px minmax(0, 1fr) 38px;
+                    gap: 8px;
+                    min-height: 32px;
                 }
                 .bcq-habit-grid {
-                    grid-template-columns: repeat(5, 24px);
-                    gap: 7px;
-                    justify-content: center;
+                    display: flex;
+                    justify-content: space-between;
+                    align-items: center;
+                    gap: 8px;
+                    width: 100%;
                 }
                 .bcq-habit-box {
-                    width: 24px;
-                    height: 24px;
-                    border-radius: 7px;
+                    width: 28px;
+                    height: 28px;
+                    flex: 0 0 28px;
+                    border-radius: 8px;
+                }
+                .bcq-habit-day {
+                    flex: 0 0 28px;
+                    width: 28px;
                 }
                 .bcq-habit-label, .bcq-habit-streak, .bcq-habit-day {
                     font-size: 12px;
                 }
             }
+
+body.is-mobile .bc-ios-quick-modal .bcq-capture-shell .bc-textarea,
+body.is-phone .bc-ios-quick-modal .bcq-capture-shell .bc-textarea {
+  min-height: 140px !important;
+  height: 140px !important;
+  padding: 10px 12px 38px 12px !important;
+}
+body.is-mobile .bc-ios-quick-modal .bcq-capture-shell .bc-input-container,
+body.is-phone .bc-ios-quick-modal .bcq-capture-shell .bc-input-container {
+  min-height: 140px !important;
+  height: 140px !important;
+  margin: 4px 8px 4px !important;
+  position: relative !important;
+}
+body.is-mobile .bc-ios-quick-modal .bcq-capture-shell .bc-editor-toolbar,
+body.is-phone .bc-ios-quick-modal .bcq-capture-shell .bc-editor-toolbar {
+  left: auto !important;
+  right: 8px !important;
+  bottom: 6px !important;
+  width: auto !important;
+  justify-content: flex-end !important;
+  gap: 2.88px !important;
+}
+body.is-mobile .bc-ios-quick-modal .bcq-capture-shell .bc-tool-btn,
+body.is-phone .bc-ios-quick-modal .bcq-capture-shell .bc-tool-btn {
+  padding: 4.32px !important;
+}
+body.is-mobile .bc-ios-quick-modal .bcq-capture-shell .bc-textarea.bcq-input-expanded,
+body.is-phone .bc-ios-quick-modal .bcq-capture-shell .bc-textarea.bcq-input-expanded {
+  min-height: 42vh !important;
+  height: 42vh !important;
+}
+body.is-mobile .bc-ios-quick-modal .bcq-capture-shell .bc-input-container.bcq-input-expanded,
+body.is-phone .bc-ios-quick-modal .bcq-capture-shell .bc-input-container.bcq-input-expanded {
+  min-height: 42vh !important;
+  height: 42vh !important;
+}
 
 .bc-ios-quick-modal .sb-task-empty-line {
     margin-top: 4px;

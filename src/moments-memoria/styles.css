@@ -4185,20 +4185,16 @@
   display: flex;
   position: fixed;
   right: max(20px, calc(env(safe-area-inset-right, 0px) + 12px));
-  /* v2.3.0: bottom 从 20px → 72px。
-       原 20px 时 FAB 被 Obsidian 移动端底部原生工具栏（mobile navbar，
-       高约 48px）遮住大半。抬高到 72px 让 FAB 完整浮在工具栏上方。
-       env(safe-area-inset-bottom) 继续叠加，自动避开 iOS home indicator。 */
-    bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+  /* 原生底栏的加号在右下角。Moments 添加钮抬到它上方，并改成描边，避免两个实心加号叠在一起。 */
+    bottom: calc(132px + env(safe-area-inset-bottom, 0px));
   width: 52px;
   height: 52px;
   align-items: center;
   justify-content: center;
-  /* 跟主题色走 —— 用户要求的"➕ 颜色跟界面一致" */
-    background: var(--interactive-accent);
-  color: var(--text-on-accent);
-  border: none;
-  border-radius: 50%;
+    background: var(--background-primary);
+  color: var(--interactive-accent);
+  border: 1.5px solid color-mix(in srgb, var(--interactive-accent) 62%, var(--background-modifier-border));
+  border-radius: 16px;
   /* 浮起阴影 + 微弱主题色光晕，让 FAB 视觉"漂浮在内容上方"
        两层阴影：第一层柔和大范围底影，第二层高对比微小贴边阴影增加立体感 */
     box-shadow:
@@ -4348,7 +4344,7 @@
 }
 
   .memoria-root.memoria-input-fab-mode .memoria-list {
-  padding-bottom: calc(140px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(200px + env(safe-area-inset-bottom, 0px));
 }
 
   .memoria-card-body pre .copy-code-button,
@@ -4358,7 +4354,7 @@
 }
 
   .memoria-undo-toast {
-  bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(132px + env(safe-area-inset-bottom, 0px));
 }
 
   .memoria-root button.memoria-submit-btn {

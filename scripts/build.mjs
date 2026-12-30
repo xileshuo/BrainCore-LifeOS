@@ -148,6 +148,7 @@ const parts = [
   buildUsageGuideModule(guideBody, shortcutsGuideBody),
   read("src/bc-settings-tab-layout.js"),
   read("src/quote-index.js"),
+  read("src/weekly-file.js"),
   patchedCore,
 ];
 

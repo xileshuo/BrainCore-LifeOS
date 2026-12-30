@@ -1,6 +1,6 @@
 const { Plugin, ItemView, WorkspaceLeaf, Modal, Notice, Menu, debounce, PluginSettingTab, Setting, requestUrl, Platform, TFile, normalizePath, FuzzySuggestModal, setIcon } = require('obsidian');
 
-const PLUGIN_VERSION = "4.1.26";
+const PLUGIN_VERSION = "4.1.36";
 const PLUGIN_WEEKLY_PROFILE = "personal";
 const PLUGIN_TRIAL_HOURS = 0;
 /** 构建时注入 docs/templates/文件墙.md；勿手写简易 dv.table 占位 */
@@ -3282,6 +3282,7 @@ class CaptureModal extends Modal {
         if (this.app.isMobile) {
             document.body.addClass("bc-mobile-force-top");
             this.modalEl.addClass("bc-modal-container");
+            this.containerEl?.addClass("bc-capture-modal-host");
         }
     }
 
@@ -3322,7 +3323,7 @@ class CaptureModal extends Modal {
     }
 
     async onOpen() {
-        const { contentEl } = this; contentEl.empty(); contentEl.style.padding = "0"; contentEl.style.display = "block"; if (this.app.isMobile) document.body.addClass("bc-mobile-force-top"); this.modalEl.addClass("bc-modal-container"); this.injectStyles();
+        const { contentEl } = this; contentEl.empty(); contentEl.style.padding = "0"; contentEl.style.display = "block"; if (this.app.isMobile) document.body.addClass("bc-mobile-force-top"); this.modalEl.addClass("bc-modal-container"); this.containerEl?.addClass("bc-capture-modal-host"); this.placeCaptureClose(); this.injectStyles();
         const activeFile = getCaptureContextFile(this.app);
         const sourceName = activeFile ? activeFile.basename : "无来源";
         const navRow = contentEl.createDiv({ cls: "bc-nav-row" }); navRow.createSpan({ text: "最近文件: ", cls: "bc-nav-label" }); const navWrapper = navRow.createDiv({ cls: "bc-nav-links-wrapper" });
@@ -3867,7 +3868,33 @@ class CaptureModal extends Modal {
             if (prev) prev.remove();
         });
     }
+    placeCaptureClose() {
+        const modal = this.modalEl;
+        if (!modal) return;
+        modal.querySelectorAll(":scope > .modal-close-button, :scope > .modal-header-button").forEach((el) => {
+            el.addClass("bc-native-close-hidden");
+        });
+        this.containerEl?.querySelectorAll(".modal-close-button, .modal-header-button").forEach((el) => {
+            if (!modal.contains(el)) el.addClass("bc-native-close-hidden");
+        });
+        let btn = modal.querySelector(":scope > .bc-capture-close");
+        if (!btn) {
+            btn = modal.createEl("button", {
+                cls: "bc-capture-close",
+                attr: { type: "button", "aria-label": "关闭" },
+            });
+            setIcon(btn, "x");
+            btn.addEventListener("click", (event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                this.close();
+            });
+        }
+    }
+
     onClose() {
+        this.containerEl?.removeClass("bc-capture-modal-host");
+        this.modalEl?.querySelector(":scope > .bc-capture-close")?.remove();
         if (this._kbGuardCleanup) { this._kbGuardCleanup(); this._kbGuardCleanup = null; }
         document.body.removeClass("bc-mobile-force-top");
         document.body.style.userSelect = '';
@@ -6898,8 +6925,73 @@ class BrainCoreIOSQuickModal extends Modal {
 
     onOpen() {
         this.modalEl.addClass("bc-ios-quick-modal");
+        this.containerEl?.addClass("bc-ios-quick-modal-host");
+        if (this.app.isMobile && this.containerEl) {
+            this.containerEl.style.paddingTop = "max(48px, calc(env(safe-area-inset-top, 0px) + 4px))";
+            this.containerEl.style.paddingBottom = "max(6px, env(safe-area-inset-bottom, 0px))";
+            this.containerEl.style.alignItems = "flex-start";
+            this.containerEl.style.boxSizing = "border-box";
+        }
         this.titleEl.setText("BrainCore 快速面板");
+        this.placeQuickClose();
+        this.placeQuickSafeArea();
         this.render();
+    }
+
+    placeQuickSafeArea() {
+        if (!this.app.isMobile || !this.modalEl) return;
+        const probe = document.body.createDiv();
+        probe.style.cssText = "position:fixed;top:0;left:0;padding-top:env(safe-area-inset-top,0px);visibility:hidden;pointer-events:none;";
+        const inset = parseFloat(getComputedStyle(probe).paddingTop) || 0;
+        probe.remove();
+        const need = Math.max(48, inset + 4);
+        const apply = () => {
+            if (!this.modalEl?.isConnected) return;
+            const top = this.modalEl.getBoundingClientRect().top;
+            if (top < need - 1) this.modalEl.style.marginTop = `${Math.ceil(need - top)}px`;
+        };
+        apply();
+        window.setTimeout(apply, 60);
+    }
+
+    onClose() {
+        this.containerEl?.removeClass("bc-ios-quick-modal-host");
+        if (this.containerEl) {
+            this.containerEl.style.paddingTop = "";
+            this.containerEl.style.paddingBottom = "";
+            this.containerEl.style.alignItems = "";
+            this.containerEl.style.boxSizing = "";
+        }
+        if (this.modalEl) this.modalEl.style.marginTop = "";
+        this.modalEl?.querySelector(".bcq-close")?.remove();
+        this.contentEl?.empty();
+    }
+
+    placeQuickClose() {
+        const modal = this.modalEl;
+        if (!modal) return;
+        modal.querySelectorAll(":scope > .modal-close-button, :scope > .modal-header-button").forEach((el) => {
+            el.addClass("bcq-native-close-hidden");
+        });
+        this.containerEl?.querySelectorAll(".modal-close-button").forEach((el) => {
+            if (!modal.contains(el)) el.addClass("bcq-native-close-hidden");
+        });
+        const host = this.headerEl || modal;
+        let btn = modal.querySelector(".bcq-close");
+        if (!btn) {
+            btn = host.createEl("button", {
+                cls: "bcq-close",
+                attr: { type: "button", "aria-label": "关闭" },
+            });
+            setIcon(btn, "x");
+            btn.addEventListener("click", (event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                this.close();
+            });
+        } else if (btn.parentElement !== host) {
+            host.appendChild(btn);
+        }
     }
 
     makeImageName() {
@@ -7042,9 +7134,25 @@ class BrainCoreIOSQuickModal extends Modal {
 
     toggleQuickSize() {
         this.isQuickExpanded = !this.isQuickExpanded;
-        const h = this.isQuickExpanded ? "52vh" : (this.app.isMobile ? "130px" : "150px");
-        this.quickTextArea.style.setProperty("height", h);
-        this.quickTextArea.style.setProperty("min-height", h);
+        const box = this.quickTextArea;
+        if (!box) return;
+        const wrap = box.parentElement;
+        box.toggleClass("bcq-input-expanded", this.isQuickExpanded);
+        wrap?.toggleClass("bcq-input-expanded", this.isQuickExpanded);
+        const mobile = this.app.isMobile || window.innerWidth <= 520;
+        const collapsed = mobile ? "140px" : "196px";
+        const h = this.isQuickExpanded ? "42vh" : collapsed;
+        box.style.setProperty("height", h, "important");
+        box.style.setProperty("min-height", h, "important");
+        if (wrap) {
+            if (this.isQuickExpanded || mobile) {
+                wrap.style.setProperty("min-height", h, "important");
+                wrap.style.setProperty("height", h, "important");
+            } else {
+                wrap.style.removeProperty("min-height");
+                wrap.style.removeProperty("height");
+            }
+        }
     }
 
     showPriorityMenu(e) {
@@ -7661,13 +7769,14 @@ class BrainCorePlugin extends Plugin {
         this.addCommand({
             id: "open-ios-quick-panel",
             name: "打开 BrainCore 快速面板",
+            icon: "zap",
             callback: () => { if (this.requireLicense()) new BrainCoreIOSQuickModal(this.app, this).open(); }
         });
-        this.addCommand({ id: "open-capture", name: "打开 BrainCore 捕捉", callback: () => { if (this.requireLicense()) new CaptureModal(this.app, this).open(); } });
-        this.addCommand({ id: "open-moments", name: "打开 BrainCore Moments", callback: () => { if (this.requireLicense()) void this.activateMomentsView(); } });
-        this.addCommand({ id: "open-capsule", name: "打开 BrainCore Moments（兼容旧命令）", callback: () => { if (this.requireLicense()) void this.activateMomentsView(); } });
-        this.addCommand({ id: "run-archive", name: "BrainCore 归档当前笔记待办", callback: () => { if (this.requireLicense()) this.archiveTasks(); } });
-        this.addCommand({ id: "open-file-wall", name: "打开文件墙", callback: () => { if (this.requireLicense()) void this.openFileWall(); } });
+        this.addCommand({ id: "open-capture", name: "打开 BrainCore 捕捉", icon: "zap", callback: () => { if (this.requireLicense()) new CaptureModal(this.app, this).open(); } });
+        this.addCommand({ id: "open-moments", name: "打开 BrainCore Moments", icon: "sparkles", callback: () => { if (this.requireLicense()) void this.activateMomentsView(); } });
+        this.addCommand({ id: "open-capsule", name: "打开 BrainCore Moments（兼容旧命令）", icon: "sparkles", callback: () => { if (this.requireLicense()) void this.activateMomentsView(); } });
+        this.addCommand({ id: "run-archive", name: "BrainCore 归档当前笔记待办", icon: "archive", callback: () => { if (this.requireLicense()) this.archiveTasks(); } });
+        this.addCommand({ id: "open-file-wall", name: "打开文件墙", icon: "folder-open", callback: () => { if (this.requireLicense()) void this.openFileWall(); } });
 
         // 4. 暴露全局 API
         publishBrainCoreGlobal(this, "BrainCoreAPI", Object.freeze({
@@ -7754,6 +7863,7 @@ class BrainCorePlugin extends Plugin {
             if (!file.path.startsWith(basePath) || !file.name.match(/^WK\d{2}/)) return;
             setTimeout(async () => { if (!this.app.vault.getAbstractFileByPath(file.path)) return; const content = await this.app.vault.read(file); if (content.trim() === "") await this.populateWeeklyFile(file); }, 500);
         }));
+        this.installWeeklyNav();
 
         installWeeklyHeadingColorExtension(this);
         this.injectDashboardStyles();
@@ -8701,12 +8811,12 @@ class BrainCorePlugin extends Plugin {
 
     // 🟢 周工作模板（区块名可在设置中自定义）
     async generateWeeklyContentStr(mondayObj) {
-        const baseWorkPath = this.settings.pathWork.replace(/\/$/, '');
         const sec = getWeeklySectionNames(this.settings);
         let taskOutput = "- [ ] \n- [ ] ";
-        const getWeekInfo = (m) => { let y = m.year(); let mon = m.month()+1; const w = m.isoWeek().toString().padStart(2, '0'); if (w === '01' && mon === 12) { y += 1; mon = 1; } const fn = `WK${w} ${m.format('M月D日')} – ${m.clone().add(6, 'days').format('M月D日')}`; return { dir: `${baseWorkPath}/${y}/${mon}月`, fn: fn }; };
+        const getWeekInfo = (m) => this.weeklyPathInfo(m);
         const p = getWeekInfo(mondayObj.clone().subtract(7, 'days')); const n = getWeekInfo(mondayObj.clone().add(7, 'days'));
-        let content = `---\ncssclasses: braincore-weekly\n---\n\n<div class="bc-weekly-nav-wrapper"><div class="bc-weekly-nav-container"><a class="internal-link" href="${p.dir}/${p.fn}">&lt; 上周</a><span>·</span><strong>本周</strong><span>·</span><a class="internal-link" href="${n.dir}/${n.fn}">次周 &gt;</a></div></div>\n\n`;
+        const mid = mondayObj.clone().startOf("isoWeek").isSame(window.moment().startOf("isoWeek"), "day") ? "本周" : `WK${mondayObj.isoWeek().toString().padStart(2, "0")}`;
+        let content = `---\ncssclasses:\n  - braincore-weekly\n---\n\n<div class="bc-weekly-nav-wrapper"><div class="bc-weekly-nav-container"><a class="internal-link" data-bc-week-delta="-1" href="${p.dir}/${p.fn}">&lt; 上周</a><span>·</span><strong>${mid}</strong><span>·</span><a class="internal-link" data-bc-week-delta="1" href="${n.dir}/${n.fn}">次周 &gt;</a></div></div>\n\n`;
         if (PLUGIN_WEEKLY_PROFILE === "commercial") {
             content += `## ${sec.todo}\n${taskOutput}\n\n---\n## **${sec.meeting}**\n1. \n2. \n\n---\n## *${sec.daily}*\n`;
             const dayNames = ['周一','周二','周三','周四','周五','周六','周日'];
@@ -8772,32 +8882,193 @@ return this.app.vault.getFiles().find(f =>
     }
 
     async populateWeeklyFile(file) {
-        const match = file.name.match(/WK\d{2}\s(\d{1,2})月(\d{1,2})日/); if (!match) return;
-        const pathParts = file.path.split('/'); let year = new Date().getFullYear();
-        if (pathParts.length >= 3) { const possibleYear = parseInt(pathParts[pathParts.length - 3]); if (!isNaN(possibleYear)) year = possibleYear; }
-        const targetMonday = window.moment([year, parseInt(match[1]) - 1, parseInt(match[2])]);
+        const targetMonday = this.resolveWeeklyMonday(file);
+        if (!targetMonday?.isValid?.()) return;
         await this.app.vault.modify(file, await this.generateWeeklyContentStr(targetMonday)); new Notice("✨ 已自动补全工作模板！");
     }
 
-    findWeeklyWorkFile(nowObj) {
+    weeklyPathInfo(mondayObj) {
+        const monday = mondayObj.clone().startOf("isoWeek");
+        const wk = monday.isoWeek().toString().padStart(2, "0");
+        let y = monday.year();
+        let mon = monday.month() + 1;
+        if (wk === "01" && mon === 12) { y += 1; mon = 1; }
+        const baseWorkPath = this.settings.pathWork.replace(/\/$/, "");
+        const fn = `WK${wk} ${monday.format("M月D日")} – ${monday.clone().add(6, "days").format("M月D日")}`;
+        return { dir: `${baseWorkPath}/${y}/${mon}月`, fn, wk, y, mon };
+    }
+
+    isWeeklyWorkFile(file) {
+        if (!file || file.extension !== "md") return false;
+        if (!parseWeeklyBasename(file.basename || file.name)) return false;
+        const baseWorkPath = String(this.settings.pathWork || "Work").replace(/\/$/, "");
+        if (file.path === baseWorkPath || file.path.startsWith(baseWorkPath + "/")) return true;
+        const cache = this.app.metadataCache?.getFileCache?.(file);
+        const classes = cache?.frontmatter?.cssclasses;
+        if (Array.isArray(classes)) return classes.includes("braincore-weekly");
+        return String(classes || "").includes("braincore-weekly");
+    }
+
+    resolveWeeklyMonday(file) {
         const moment = window.moment;
-        const monday = nowObj.clone().startOf('isoWeek');
-        const sunday = nowObj.clone().endOf('isoWeek');
-        const wk = nowObj.isoWeek().toString().padStart(2, '0');
-        let targetDirYear = monday.year();
-        let targetDirMonth = monday.month() + 1;
-        if (wk === '01' && targetDirMonth === 12) { targetDirYear += 1; targetDirMonth = 1; }
-        const baseWorkPath = this.settings.pathWork.replace(/\/$/, '');
-        const folderPath = `${baseWorkPath}/${targetDirYear}/${targetDirMonth}月`;
-        const fullPath = `${folderPath}/WK${wk} ${monday.format('M月D日')} – ${sunday.format('M月D日')}.md`;
+        if (!moment || !file) return null;
+        const parsed = parseWeeklyBasename(file.basename || file.name);
+        if (!parsed) return null;
+        const pathInfo = weeklyPathYearMonth(file.path, this.settings.pathWork);
+        const folderYear = pathInfo?.year || moment().year();
+        const wantWeek = Number(parsed.wk);
+        if (parsed.startMonth && parsed.startDay) {
+            const startYear = weeklyStartYear(parsed, pathInfo) || folderYear;
+            const years = [startYear, startYear - 1, startYear + 1, folderYear, folderYear - 1];
+            for (const year of years) {
+                const candidate = moment([year, parsed.startMonth - 1, parsed.startDay]);
+                if (candidate.isValid() && candidate.isoWeek() === wantWeek) {
+                    return candidate.clone().startOf("isoWeek");
+                }
+            }
+        }
+        const byIso = moment().isoWeekYear(folderYear).isoWeek(wantWeek).startOf("isoWeek");
+        return byIso?.isValid?.() ? byIso : null;
+    }
+
+    findWeeklyWorkFile(nowObj) {
+        const monday = nowObj.clone().startOf("isoWeek");
+        const info = this.weeklyPathInfo(monday);
+        const fullPath = `${info.dir}/${info.fn}.md`;
         const direct = this.app.vault.getAbstractFileByPath(fullPath);
         if (direct) return direct;
-        const weekFileReg = new RegExp(`^WK${wk}(\\D|$)`);
-        return this.app.vault.getFiles().find(f =>
+        const weekFileReg = new RegExp(`^WK${info.wk}(\\D|$)`);
+        const baseWorkPath = this.settings.pathWork.replace(/\/$/, "");
+        const sameYear = this.app.vault.getFiles().find((f) =>
             f.path.startsWith(baseWorkPath) &&
-            f.path.includes(`/${targetDirYear}/`) &&
+            f.path.includes(`/${info.y}/`) &&
             weekFileReg.test(f.basename)
-        ) || null;
+        );
+        if (sameYear) return sameYear;
+        return this.app.vault.getFiles().find((f) => {
+            if (!f.path.startsWith(baseWorkPath) || !weekFileReg.test(f.basename)) return false;
+            const resolved = this.resolveWeeklyMonday(f);
+            return !!(resolved?.isValid?.() && resolved.isSame(monday, "day"));
+        }) || null;
+    }
+
+    installWeeklyNav() {
+        this.registerMarkdownPostProcessor((el, ctx) => {
+            const file = this.app.vault.getAbstractFileByPath(ctx.sourcePath);
+            if (!this.isWeeklyWorkFile(file)) return;
+            this.paintWeeklyNav(el, file);
+        });
+        this.registerDomEvent(document, "click", (evt) => { void this.onWeeklyNavClick(evt); }, true);
+        this.registerEvent(this.app.workspace.on("file-open", () => {
+            window.setTimeout(() => this.refreshOpenWeeklyNav(), 40);
+            window.setTimeout(() => this.refreshOpenWeeklyNav(), 280);
+        }));
+        this.registerEvent(this.app.workspace.on("layout-change", () => {
+            window.setTimeout(() => this.refreshOpenWeeklyNav(), 40);
+        }));
+    }
+
+    refreshOpenWeeklyNav() {
+        this.app.workspace.iterateAllLeaves((leaf) => {
+            const file = leaf?.view?.file;
+            if (!this.isWeeklyWorkFile(file)) return;
+            const root = leaf.view?.contentEl;
+            if (!root) return;
+            if (!root.querySelector(".bc-weekly-nav-wrapper")) this.ensureWeeklyNavHost(root);
+            this.paintWeeklyNav(root, file);
+        });
+    }
+
+    ensureWeeklyNavHost(root) {
+        const host = root.querySelector(".markdown-preview-sizer, .markdown-reading-view, .cm-sizer");
+        if (!host || host.querySelector(".bc-weekly-nav-wrapper")) return;
+        const wrapper = host.createDiv
+            ? host.createDiv({ cls: "bc-weekly-nav-wrapper" })
+            : host.ownerDocument.createElement("div");
+        if (!wrapper.classList.contains("bc-weekly-nav-wrapper")) wrapper.className = "bc-weekly-nav-wrapper";
+        host.insertBefore(wrapper, host.firstChild);
+    }
+
+    paintWeeklyNav(root, file) {
+        if (!root || !file) return;
+        const monday = this.resolveWeeklyMonday(file);
+        if (!monday?.isValid?.()) return;
+        const wrappers = [];
+        if (root.matches?.(".bc-weekly-nav-wrapper")) wrappers.push(root);
+        root.querySelectorAll?.(".bc-weekly-nav-wrapper").forEach((el) => wrappers.push(el));
+        if (!wrappers.length) return;
+        const prevMonday = monday.clone().subtract(7, "days");
+        const nextMonday = monday.clone().add(7, "days");
+        const prevFile = this.findWeeklyWorkFile(prevMonday);
+        const nextFile = this.findWeeklyWorkFile(nextMonday);
+        const prevInfo = this.weeklyPathInfo(prevMonday);
+        const nextInfo = this.weeklyPathInfo(nextMonday);
+        const isCurrent = monday.isSame(window.moment().startOf("isoWeek"), "day");
+        const label = isCurrent ? "本周" : `WK${monday.isoWeek().toString().padStart(2, "0")}`;
+        const range = `${monday.format("M月D日")} – ${monday.clone().add(6, "days").format("M月D日")}`;
+        wrappers.forEach((wrapper) => {
+            wrapper.empty();
+            const box = wrapper.createDiv({ cls: "bc-weekly-nav-container" });
+            const prevLink = box.createEl("a", {
+                cls: "internal-link bc-weekly-nav-link",
+                text: "< 上周",
+                href: prevFile?.path || `${prevInfo.dir}/${prevInfo.fn}`,
+            });
+            prevLink.setAttr("data-bc-week-delta", "-1");
+            box.createSpan({ text: "·" });
+            const mid = box.createEl("strong", { text: label });
+            mid.setAttr("title", range);
+            box.createSpan({ text: "·" });
+            const nextLink = box.createEl("a", {
+                cls: "internal-link bc-weekly-nav-link",
+                text: "次周 >",
+                href: nextFile?.path || `${nextInfo.dir}/${nextInfo.fn}`,
+            });
+            nextLink.setAttr("data-bc-week-delta", "1");
+        });
+    }
+
+    weeklyFileFromNavLink(link) {
+        if (!link) return null;
+        let found = null;
+        this.app.workspace.iterateAllLeaves((leaf) => {
+            if (found) return;
+            const root = leaf?.view?.containerEl || leaf?.view?.contentEl;
+            if (root?.contains?.(link) && this.isWeeklyWorkFile(leaf.view?.file)) found = leaf.view.file;
+        });
+        return found;
+    }
+
+    async onWeeklyNavClick(evt) {
+        const link = evt.target?.closest?.(".bc-weekly-nav-container a");
+        if (!link) return;
+        const file = this.weeklyFileFromNavLink(link);
+        if (!file) return;
+        let delta = Number(link.getAttr?.("data-bc-week-delta") || link.dataset?.bcWeekDelta);
+        if (delta !== -1 && delta !== 1) {
+            const text = String(link.textContent || "");
+            if (text.includes("上周")) delta = -1;
+            else if (text.includes("次周")) delta = 1;
+            else return;
+        }
+        evt.preventDefault();
+        evt.stopPropagation();
+        await this.openWeeklyNeighbor(file, delta, evt);
+    }
+
+    async openWeeklyNeighbor(file, delta, evt) {
+        const monday = this.resolveWeeklyMonday(file);
+        if (!monday?.isValid?.()) return;
+        const target = monday.clone().add(delta * 7, "days");
+        const dest = this.findWeeklyWorkFile(target) || await this.getOrCreateWeeklyWorkFile(target);
+        if (!dest) {
+            new Notice("这一周的工作文件没能打开。");
+            return;
+        }
+        const leaf = (evt?.metaKey || evt?.ctrlKey)
+            ? this.app.workspace.getLeaf("tab")
+            : this.app.workspace.getLeaf(false);
+        await leaf.openFile(dest);
     }
 
     async getOrCreateWeeklyWorkFile(nowObj) {

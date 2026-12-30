@@ -151,6 +151,7 @@ function registerMomentsViews(plugin) {
         plugin.addCommand({
             id: "braincore-moments-preview-migration",
             name: "Moments：预览 Tasks / Ideas / 草稿迁移（仅扫描）",
+            icon: "scan-search",
             callback: () => {
                 const roots = ["Tasks", "Ideas", "草稿"];
                 const candidates = plugin.app.vault.getMarkdownFiles().filter((file) =>
@@ -165,6 +166,7 @@ function registerMomentsViews(plugin) {
         plugin.addCommand({
             id: "braincore-moments-retry-migration",
             name: "Moments：重试数据迁移",
+            icon: "rotate-ccw",
             callback: () => {
                 void migrateSuisuiAndIdeasToMoments(plugin, { force: true }).then((r) => {
                     if (r?.skipped) new Notice("Moments 目录已对齐，无需再迁", 4000);
